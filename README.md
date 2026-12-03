@@ -14,13 +14,13 @@ An unofficial, self-hosted dashboard for Marstek batteries. It collects telemetr
 
 ## Quick start
 
-Install Docker with the Compose plugin on a host that can reach the battery. Get the Compose configuration for `v0.13.0` and set the image in `.env`.
+Install Docker with the Compose plugin on a host that can reach the battery. Get the Compose configuration for `v0.13.1` and set the image in `.env`.
 
 ```sh
-git clone --branch v0.13.0 --depth 1 https://github.com/amaleev/marstek-monitor.git
+git clone --branch v0.13.1 --depth 1 https://github.com/amaleev/marstek-monitor.git
 cd marstek-monitor
 cp .env.example .env
-printf '\nMARSTEK_IMAGE=ghcr.io/amaleev/marstek-monitor:v0.13.0\n' >> .env
+printf '\nMARSTEK_IMAGE=ghcr.io/amaleev/marstek-monitor:v0.13.1\n' >> .env
 ```
 
 If you already have a checkout, add or update `MARSTEK_IMAGE` in its `.env` file and keep your existing settings. Pull the image and start the monitor.
@@ -42,7 +42,7 @@ Available methods, registers, and controls depend on the battery model and firmw
 
 ### Optional build from source
 
-To build from the `v0.13.0` checkout, set `MARSTEK_IMAGE=marstek-monitor:0.13.0` in `.env`. Run the following commands, then follow the dashboard setup above.
+To build from the `v0.13.1` checkout, set `MARSTEK_IMAGE=marstek-monitor:0.13.1` in `.env`. Run the following commands, then follow the dashboard setup above.
 
 ```sh
 docker compose up -d --build
