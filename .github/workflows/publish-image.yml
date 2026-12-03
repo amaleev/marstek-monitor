@@ -1,6 +1,8 @@
 name: Publish container image
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       version:
@@ -19,25 +21,30 @@ defaults:
 
 jobs:
   publish:
-    if: github.repository == 'amaleev/marstek-monitor' && github.ref == 'refs/heads/main'
+    if: github.repository == 'amaleev/marstek-monitor' && (github.event_name == 'release' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Validate release tag
         id: version
         env:
-          RELEASE_TAG: ${{ inputs.version }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.version }}
         run: |
           if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || ${#RELEASE_TAG} -gt 128 ]]; then
             printf 'The release tag must be of the form vMAJOR.MINOR.PATCH.\n' >&2
             exit 1
           fi
           printf 'tag=%s\n' "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            printf 'checkout_ref=%s\n' "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          else
+            printf 'checkout_ref=refs/tags/%s\n' "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Check out the release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ steps.version.outputs.tag }}
+          ref: ${{ steps.version.outputs.checkout_ref }}
           persist-credentials: false
 
       - name: Set up multi-platform builds
