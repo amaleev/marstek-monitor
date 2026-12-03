@@ -1,0 +1,94 @@
+.discharge-cover {
+  margin: 9px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-inset);
+}
+
+.discharge-cover-title {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.discharge-cover-timeline {
+  display: flex;
+  height: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--coverage-track);
+  cursor: crosshair;
+}
+
+.discharge-cover-timeline:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+
+.discharge-cover-segment {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.discharge-cover-segment[data-selected]::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--text);
+  pointer-events: none;
+  content: "";
+}
+
+.discharge-cover-fill {
+  flex: 0 0 0;
+  min-width: 0;
+}
+
+.discharge-cover-swatch {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.discharge-cover [data-reason="covered"] { background: var(--coverage-covered); }
+.discharge-cover [data-reason="gap"] { background: var(--coverage-gap); }
+.discharge-cover [data-reason="grid"] { background: var(--coverage-grid); }
+.discharge-cover [data-reason="pv"] { background: var(--coverage-pv); }
+.discharge-cover [data-reason="grid_pv"] { background: repeating-linear-gradient(135deg, var(--coverage-grid) 0 4px, var(--coverage-pv) 4px 8px); }
+.discharge-cover [data-reason="edges"] { background: var(--coverage-edges); }
+.discharge-cover [data-reason="no_data"] { background: var(--coverage-no-data); }
+
+.discharge-cover-meta {
+  margin-top: 7px;
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.discharge-cover-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.discharge-cover-entry {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.discharge-cover-entry strong {
+  color: var(--text);
+  font-weight: 650;
+  white-space: nowrap;
+}

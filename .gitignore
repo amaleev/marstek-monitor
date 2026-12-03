@@ -1,0 +1,23 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-*
+data/
+backups/
+
+# Local credentials, editor state and SQLite sidecars
+setup-key
+control-token
+*.pem
+*.key
+*.p12
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.DS_Store
+.idea/

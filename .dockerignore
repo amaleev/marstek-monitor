@@ -1,0 +1,14 @@
+*
+!*.py
+test_*.py
+!static/
+!static/**
+
+static/**/.DS_Store
+static/**/.env*
+static/**/setup-key
+static/**/control-token
+static/**/*.sqlite*
+static/**/*.db*
+static/**/*.pem
+static/**/*.key

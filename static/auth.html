@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Доступ к Marstek</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <script src="/language-catalog.js"></script>
+  <script src="/i18n.js"></script>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/auth.css">
+  <link rel="stylesheet" href="/language-picker.css">
+  <script defer src="/language-picker.js"></script>
+  <script defer src="/auth.js"></script>
+</head>
+<body class="auth-page">
+  <div class="auth-layout">
+    <header class="auth-header">
+      <a class="brand" href="/" aria-label="Marstek, к монитору">
+        <span class="brand-mark"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#bolt"></use></svg></span> Marstek
+      </a>
+      <div class="auth-view-actions">
+        <button type="button" class="button language-picker-trigger language-picker-icon" data-language-picker aria-label="Язык интерфейса" title="Язык интерфейса" aria-haspopup="dialog" aria-controls="language-picker-dialog" hidden>
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+        </button>
+        <div class="theme-picker">
+          <button id="theme-toggle" type="button" aria-label="Тема оформления" aria-expanded="false" aria-controls="theme-options">
+            <svg class="ui-icon" aria-hidden="true"><use id="theme-icon" href="/icons.svg#monitor"></use></svg>
+          </button>
+          <div id="theme-options" class="theme-options" role="group" aria-label="Тема оформления" hidden>
+            <button type="button" data-theme-option="system" data-icon="monitor" aria-pressed="true"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#monitor"></use></svg><span class="theme-option-label">Как в системе</span><svg class="ui-icon theme-option-mark" aria-hidden="true"><use href="/icons.svg#check"></use></svg></button>
+            <button type="button" data-theme-option="light" data-icon="sun" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#sun"></use></svg><span class="theme-option-label">Светлая</span><svg class="ui-icon theme-option-mark" aria-hidden="true"><use href="/icons.svg#check"></use></svg></button>
+            <button type="button" data-theme-option="dark" data-icon="moon" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#moon"></use></svg><span class="theme-option-label">Тёмная</span><svg class="ui-icon theme-option-mark" aria-hidden="true"><use href="/icons.svg#check"></use></svg></button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="auth-card" id="auth-main">
+      <section data-auth-view="loading" aria-labelledby="loading-title">
+        <h1 id="loading-title" tabindex="-1">Доступ к монитору</h1>
+        <p>Проверяем подключение к серверу.</p>
+        <button type="button" class="auth-button auth-secondary" id="auth-retry" hidden>Повторить</button>
+        <noscript><p>Для входа включи JavaScript.</p></noscript>
+      </section>
+
+      <section data-auth-view="login" aria-labelledby="login-title" hidden>
+        <h1 id="login-title" tabindex="-1">Вход в Marstek</h1>
+        <form method="post" id="login-form">
+          <label>Логин
+            <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required>
+          </label>
+          <label>Пароль
+            <input type="password" name="password" autocomplete="current-password" maxlength="128" required>
+          </label>
+          <label id="login-code-field" hidden>Одноразовый или резервный код
+            <input name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64" disabled>
+          </label>
+          <button class="auth-button" type="submit">Войти</button>
+        </form>
+      </section>
+
+      <section data-auth-view="setup" aria-labelledby="setup-title" hidden>
+        <p class="auth-step">Настройка · Шаг 1 из 3</p>
+        <h1 id="setup-title" tabindex="-1">Создать администратора</h1>
+        <p id="setup-key-hint">Ключ установки можно получить на сервере командой <code>docker compose exec monitor python auth.py setup-key</code>.</p>
+        <form method="post" id="setup-form">
+          <label id="setup-key-field">Ключ установки
+            <input type="password" name="setup_key" autocomplete="off" maxlength="128" required>
+          </label>
+          <label>Логин
+            <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required>
+          </label>
+          <label>Пароль
+            <input type="password" name="password" autocomplete="new-password" maxlength="128" minlength="12" required>
+          </label>
+          <label>Повтори пароль
+            <input type="password" name="confirm_password" autocomplete="new-password" maxlength="128" required>
+          </label>
+          <button class="auth-button" type="submit">Создать аккаунт</button>
+        </form>
+      </section>
+
+      <section data-auth-view="station" aria-labelledby="station-title" hidden>
+        <p class="auth-step">Настройка · Шаг 2 из 3</p>
+        <h1 id="station-title" tabindex="-1">Подключить станцию</h1>
+        <p id="station-hint">Укажи адрес и порт, доступные серверу монитора.</p>
+        <form method="post" id="station-form">
+          <div class="auth-station-row">
+            <label>IP-адрес станции
+              <input name="host" inputmode="url" placeholder="192.0.2.10" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="15" required>
+            </label>
+            <label>Порт
+              <input type="number" name="port" inputmode="numeric" min="1" max="65535" required>
+            </label>
+          </div>
+          <div class="auth-actions">
+            <button class="auth-button auth-secondary" type="button" id="station-check">Проверить</button>
+            <button class="auth-button" type="submit">Сохранить и продолжить</button>
+          </div>
+          <button class="auth-button auth-text-button" type="button" id="station-skip">Настроить позже</button>
+        </form>
+      </section>
+
+      <section data-auth-view="protection" aria-labelledby="protection-title" hidden>
+        <p class="auth-step">Настройка · Шаг 3 из 3</p>
+        <h1 id="protection-title" tabindex="-1">Защитить аккаунт</h1>
+        <p>С двухфакторной защитой при входе понадобится код из приложения-аутентификатора.</p>
+        <div class="auth-actions">
+          <a class="auth-button" href="/account">Подключить 2FA</a>
+          <a class="auth-button auth-secondary" href="/">Перейти к монитору</a>
+        </div>
+      </section>
+
+      <section data-auth-view="account" aria-labelledby="account-title" hidden>
+        <div class="auth-account-heading">
+          <div>
+            <h1 id="account-title" tabindex="-1">Защита аккаунта</h1>
+            <p id="account-username"></p>
+          </div>
+          <a class="auth-button auth-secondary" href="/">К монитору</a>
+        </div>
+
+        <section class="auth-inset" id="control" aria-labelledby="control-title" hidden>
+          <h2 id="control-title">Управление станцией</h2>
+          <p id="control-unavailable" hidden>Управление отключено на сервере.</p>
+          <form method="post" id="control-issue" hidden>
+            <label>Пароль
+              <input type="password" name="password" autocomplete="current-password" maxlength="128" required>
+            </label>
+            <label id="control-code-field" hidden>Новый одноразовый или резервный код
+              <input name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64" disabled>
+            </label>
+            <button type="submit" class="auth-button">Выдать ключ управления</button>
+          </form>
+          <div class="auth-control-grant" id="control-granted" hidden>
+            <p>Управление разрешено в этом браузере.</p>
+            <div class="auth-actions">
+              <a class="auth-button auth-secondary" href="/#suite" id="control-diagnostics">К диагностике</a>
+              <button type="button" class="auth-button auth-secondary" id="control-forget">Забыть доступ</button>
+            </div>
+          </div>
+          <p id="control-message" class="auth-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="auth-inset" aria-labelledby="totp-title">
+          <div class="auth-inset-heading">
+            <h2 id="totp-title">Двухфакторная защита</h2>
+            <span id="totp-state" class="auth-pill"></span>
+          </div>
+          <form method="post" id="totp-start">
+            <label>Пароль
+              <input type="password" name="password" autocomplete="current-password" maxlength="128" required>
+            </label>
+            <button type="submit" class="auth-button">Подключить 2FA</button>
+          </form>
+          <form method="post" id="totp-confirm" hidden>
+            <p>Добавь ключ в приложение-аутентификатор, затем введи шестизначный код.</p>
+            <label>Ключ привязки
+              <input class="auth-secret" id="totp-secret" readonly autocomplete="off" spellcheck="false">
+            </label>
+            <a class="auth-button auth-secondary" id="authenticator-link" hidden>Открыть в аутентификаторе</a>
+            <label>Код из приложения
+              <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+            </label>
+            <div class="auth-actions">
+              <button type="submit" class="auth-button">Подтвердить привязку</button>
+              <button type="button" class="auth-button auth-secondary" id="cancel-totp">Отмена</button>
+            </div>
+          </form>
+          <form method="post" id="totp-disable" hidden>
+            <label>Пароль
+              <input type="password" name="password" autocomplete="current-password" maxlength="128" required>
+            </label>
+            <label>Одноразовый или резервный код
+              <input name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64" required>
+            </label>
+            <button type="submit" class="auth-button auth-secondary">Отключить 2FA</button>
+          </form>
+          <div id="recovery-block" class="auth-recovery" hidden>
+            <h3>Резервные коды</h3>
+            <p>Сохрани их в безопасном месте. Каждый код действует один раз.</p>
+            <ul id="recovery-codes" aria-label="Резервные коды"></ul>
+            <button class="auth-button auth-secondary" id="recovery-download" type="button">Скачать коды</button>
+          </div>
+        </section>
+
+        <details class="auth-inset" id="password-details">
+          <summary>Сменить пароль</summary>
+          <form method="post" id="password-form">
+            <label>Текущий пароль
+              <input type="password" name="current_password" autocomplete="current-password" maxlength="128" required>
+            </label>
+            <label>Новый пароль
+              <input type="password" name="new_password" autocomplete="new-password" maxlength="128" minlength="12" required>
+            </label>
+            <label id="password-code-field" hidden>Одноразовый или резервный код
+              <input name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64" disabled>
+            </label>
+            <button type="submit" class="auth-button auth-secondary">Сохранить пароль</button>
+          </form>
+        </details>
+        <button id="auth-logout" class="auth-button auth-secondary" type="button">Выйти</button>
+      </section>
+
+      <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
+    </main>
+  </div>
+</body>
+</html>

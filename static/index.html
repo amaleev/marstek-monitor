@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="marstek-csrf" content="">
+  <meta name="color-scheme" content="light dark">
+  <title>Marstek — мониторинг батареи</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <script src="/language-catalog.js"></script>
+  <script src="/i18n.js"></script>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/discharge-coverage.css">
+  <link rel="stylesheet" href="/dashboard-ux.css">
+  <link rel="stylesheet" href="/overview-release.css">
+  <link rel="stylesheet" href="/device-setup.css">
+  <link rel="stylesheet" href="/discharge-release.css">
+  <link rel="stylesheet" href="/suite.css">
+  <link rel="stylesheet" href="/language-picker.css">
+  <script defer src="/language-picker.js"></script>
+  <script defer src="/app.js"></script>
+  <script defer src="/device-setup.js"></script>
+  <script defer src="/poll-quality.js"></script>
+  <script defer src="/discharge-coverage.js"></script>
+  <script defer src="/discharge.js"></script>
+  <script defer src="/suite.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main-content">К содержимому</a>
+  <header class="topbar">
+    <div class="shell header-inner">
+      <a class="brand" href="#overview" aria-label="Marstek, обзор">
+        <span class="brand-mark"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#bolt"></use></svg></span> Marstek
+      </a>
+      <nav class="nav" aria-label="Разделы">
+        <a href="#overview" aria-current="location"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#overview"></use></svg>Обзор</a>
+        <a href="#suite" class="suite-nav-link"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#device"></use></svg>Диагностика</a>
+        <a href="#history"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#chart"></use></svg>Графики</a>
+        <a href="#discharge"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#gauge"></use></svg>Разряд</a>
+        <a href="#telemetry"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#sliders"></use></svg>Параметры</a>
+      </nav>
+      <div class="header-actions">
+        <div class="theme-picker">
+          <button type="button" id="theme-toggle" aria-label="Тема оформления" aria-expanded="false" aria-controls="theme-options">
+            <svg class="ui-icon" aria-hidden="true"><use id="theme-icon" href="/icons.svg#monitor"></use></svg>
+          </button>
+          <div id="theme-options" class="theme-options" role="group" aria-label="Тема оформления" hidden>
+            <button type="button" data-theme-option="system" data-icon="monitor" aria-pressed="true"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#monitor"></use></svg><span class="theme-option-label">Как в системе</span><svg class="ui-icon theme-option-mark" aria-hidden="true"><use href="/icons.svg#check"></use></svg></button>
+            <button type="button" data-theme-option="light" data-icon="sun" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#sun"></use></svg><span class="theme-option-label">Светлая</span><svg class="ui-icon theme-option-mark" aria-hidden="true"><use href="/icons.svg#check"></use></svg></button>
+            <button type="button" data-theme-option="dark" data-icon="moon" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#moon"></use></svg><span class="theme-option-label">Тёмная</span><svg class="ui-icon theme-option-mark" aria-hidden="true"><use href="/icons.svg#check"></use></svg></button>
+          </div>
+        </div>
+        <span class="connection" id="connection" data-state="waiting"><svg class="ui-icon" aria-hidden="true"><use id="connection-icon" href="/icons.svg#wifi"></use></svg><span id="connection-label" role="status">Подключение</span></span>
+      </div>
+    </div>
+  </header>
+  <main id="main-content" class="shell" tabindex="-1">
+    <section id="overview" class="overview overview-release" aria-label="Обзор станции" tabindex="-1" data-dashboard-panel>
+      <div class="overview-fold">
+        <div class="overview-compact" data-panel-header="overview">
+          <span class="section-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#overview"></use></svg></span>
+          <div class="overview-compact-details">
+            <h1>Обзор станции</h1>
+            <p><span id="overview-compact-state">Ждём данные</span><span id="overview-compact-soc">—</span></p>
+          </div>
+        </div>
+        <button class="fold-toggle overview-fold-toggle" type="button" data-panel-toggle="overview" data-fold-label="обзор станции" aria-controls="overview-body" aria-expanded="true" aria-label="Свернуть обзор станции" title="Свернуть обзор станции"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#chevron-down"></use></svg></button>
+        <div id="overview-body">
+          <div class="overview-summary" id="station-summary" data-state="waiting">
+            <div class="overview-station">
+              <div class="station-fold-header" data-panel-header="overview">
+                <div class="station-device">
+                  <svg class="ui-icon station-device-thumbnail" aria-hidden="true"><use href="/icons.svg#device"></use></svg>
+                  <p class="device-address" id="device-name">Marstek</p>
+                </div>
+                <div class="station-state-line">
+                  <span class="station-state-icon"><svg class="ui-icon" aria-hidden="true"><use id="station-icon" href="/icons.svg#clock"></use></svg></span>
+                  <h1 id="station-state" aria-live="polite">Ждём данные</h1>
+                </div>
+              </div>
+              <div class="overview-power">
+                <div class="kpi-reading" id="battery-power">—</div>
+                <p class="kpi-note" id="power-note">Мощность батареи</p>
+              </div>
+              <div class="overview-actions">
+                <div class="overview-forecast" id="overview-forecast" data-state="waiting">
+                  <span class="overview-forecast-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#clock"></use></svg></span>
+                  <div class="overview-forecast-detail">
+                    <h2 id="overview-forecast-label">Прогноз работы</h2>
+                    <p class="overview-forecast-value" id="overview-forecast-value">—</p>
+                    <p class="overview-forecast-note" id="overview-forecast-note">Ждём данные</p>
+                  </div>
+                </div>
+                <a class="button overview-measure with-icon" href="#discharge">К замеру разряда <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#arrow-right"></use></svg></a>
+              </div>
+            </div>
+            <div class="overview-charge">
+              <div class="overview-charge-label">
+                <h2>Заряд батареи</h2>
+                <p class="kpi-note" id="soc-note" hidden></p>
+              </div>
+              <div class="soc-ring" id="soc-track">
+                <div class="soc-ring-center">
+                  <div class="kpi-reading" id="soc">—</div>
+                  <p class="soc-energy" id="soc-energy">— кВт·ч</p>
+                </div>
+              </div>
+            </div>
+            <div class="charge-strip" aria-hidden="true"><span id="charge-strip-fill"></span></div>
+          </div>
+          <section class="energy-flow" aria-label="Потоки энергии станции">
+            <div class="flow-diagram">
+              <div class="flow-endpoint">
+                <svg class="flow-drawing flow-apartment" viewBox="0 0 54 42" aria-hidden="true">
+                  <path class="flow-wall" d="M6 37V12l21-8 21 8v25H6Z"/>
+                  <path d="m2 13 25-10 25 10M4 37h46"/>
+                  <path class="flow-windows" d="M12 18h13v12H12zM31 18h10v19H31z"/>
+                  <path d="M18.5 18v12M12 24h13"/>
+                </svg>
+                <h3>Нагрузка BACKUP</h3>
+                <div class="kpi-reading" id="backup">—</div>
+                <p class="kpi-note" id="backup-note" hidden></p>
+              </div>
+              <span id="backup-wire" class="flow-wire" aria-hidden="true"></span>
+              <div class="flow-endpoint">
+                <svg class="flow-drawing flow-device" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#device"></use></svg>
+                <h3>Станция</h3>
+              </div>
+              <span id="grid-wire" class="flow-wire" aria-hidden="true"></span>
+              <div class="flow-endpoint">
+                <svg class="flow-drawing flow-outlet" viewBox="0 0 54 42" aria-hidden="true">
+                  <rect class="flow-wall" x="11" y="4" width="32" height="32" rx="7"/>
+                  <circle cx="27" cy="20" r="10"/>
+                  <path d="M23.5 20v2m7-2v2m-3.5-11v3m0 13v3"/>
+                </svg>
+                <h3>Сеть</h3>
+                <div class="kpi-reading" id="overview-grid">—</div>
+                <p class="kpi-note" id="overview-grid-note" hidden></p>
+              </div>
+            </div>
+          </section>
+          <dl class="overview-essentials">
+            <div>
+              <dt><span>Осталось энергии</span><span class="overview-metric-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#storage"></use></svg></span></dt>
+              <dd class="kpi-reading" id="capacity">—</dd>
+              <dd class="kpi-note" id="capacity-note" hidden></dd>
+            </div>
+            <div>
+              <dt><span>Температура батареи</span><span class="overview-metric-icon temperature-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#temperature"></use></svg></span></dt>
+              <dd class="kpi-reading" id="overview-temperature">—</dd>
+              <dd class="kpi-note" id="overview-temperature-note" hidden></dd>
+            </div>
+            <div>
+              <dt><span>Состояние батареи (SOH)</span><span class="overview-metric-icon soh-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#gauge"></use></svg></span></dt>
+              <dd class="kpi-reading" id="overview-soh">—</dd>
+              <dd class="kpi-note" id="overview-soh-note" hidden></dd>
+            </div>
+            <div>
+              <dt><span>Режим станции</span><span class="overview-metric-icon mode-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#sliders"></use></svg></span></dt>
+              <dd class="kpi-reading overview-mode-reading" id="overview-mode">—</dd>
+              <dd class="kpi-note" id="overview-mode-note" hidden></dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+      <details id="device-setup" class="panel device-setup">
+        <summary class="device-setup-summary">
+          <span class="section-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#wifi"></use></svg></span>
+          <span>Подключение к станции</span>
+          <span id="device-endpoint" class="device-setup-endpoint">Загрузка…</span>
+        </summary>
+        <div class="device-setup-body">
+          <p id="device-help-udp" hidden>Подключи станцию к домашней сети и включи <strong>Local API</strong> в её настройках в приложении Marstek. IP указан в разделе «Конфигурация WiFi», UDP-порт — в настройках Local API. Порт по умолчанию — 30000.</p>
+          <p id="device-help-modbus" hidden>Подключи станцию к роутеру по Ethernet. Укажи её проводной IP и TCP-порт 502. Для подключения через VPN укажи адрес и порт перенаправления. Опрос использует <strong>Modbus TCP</strong> с Unit ID 1.</p>
+          <form id="device-setup-form">
+            <fieldset id="device-setup-fields" disabled>
+              <label>IP-адрес станции
+                <input id="device-host" type="text" placeholder="192.168.1.10" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" required>
+              </label>
+              <label><span id="device-port-label">Порт</span>
+                <input id="device-port" type="number" inputmode="numeric" min="1" max="65535" step="1" value="30000" required>
+              </label>
+              <div class="device-setup-actions">
+                <button id="device-check-button" type="button" class="button with-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#wifi"></use></svg>Проверить связь</button>
+                <button type="submit" class="button with-icon device-setup-save"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#save"></use></svg>Сохранить</button>
+              </div>
+            </fieldset>
+          </form>
+          <p id="device-setup-feedback" class="device-setup-feedback" role="status">Загружаем настройки подключения…</p>
+          <button id="device-setup-retry" type="button" class="button" hidden>Повторить загрузку</button>
+        </div>
+      </details>
+    </section>
+
+    <section id="suite" class="panel suite" aria-labelledby="suite-title" tabindex="-1" data-dashboard-panel>
+      <header class="panel-head suite-header" data-panel-header="suite">
+        <div class="suite-layout suite-header-inner">
+          <div class="suite-heading">
+            <h2 id="suite-title" class="section-title"><span class="section-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#device"></use></svg></span>Диагностика станции</h2>
+            <p id="suite-source" class="suite-source fold-header-secondary">Ожидание показаний Modbus</p>
+          </div>
+          <div class="suite-header-actions">
+            <button id="suite-settings-toggle" class="button with-icon fold-header-secondary" type="button" aria-expanded="false" aria-controls="suite-settings"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#sliders"></use></svg>Вид</button>
+            <button class="fold-toggle" type="button" data-panel-toggle="suite" data-fold-label="диагностику станции" aria-controls="suite-body" aria-expanded="true" aria-label="Свернуть диагностику станции" title="Свернуть диагностику станции"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#chevron-down"></use></svg></button>
+          </div>
+        </div>
+      </header>
+      <div id="suite-body" class="suite-layout">
+        <div id="suite-settings" class="suite-settings" hidden></div>
+        <div id="suite-tabs" class="suite-tabs" role="tablist" aria-label="Диагностика станции"></div>
+        <div id="suite-panels"></div>
+      </div>
+    </section>
+
+    <section id="history" class="panel history" aria-labelledby="history-title" tabindex="-1" data-dashboard-panel>
+      <div class="panel-head" data-panel-header="history">
+        <div>
+          <h2 id="history-title" class="section-title"><span class="section-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#chart"></use></svg></span>Графики показаний</h2>
+          <p id="history-note" class="fold-header-secondary">Выбери параметры для сравнения.</p>
+        </div>
+        <button id="csv" class="button button-quiet with-icon fold-header-secondary" type="button" disabled><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#download"></use></svg>Скачать CSV</button>
+        <button class="fold-toggle" type="button" data-panel-toggle="history" data-fold-label="графики показаний" aria-controls="history-body" aria-expanded="true" aria-label="Свернуть графики показаний" title="Свернуть графики показаний"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#chevron-down"></use></svg></button>
+      </div>
+      <div id="history-body">
+        <div class="history-toolbar">
+          <div class="history-controls" role="group" aria-labelledby="history-range-label">
+            <span class="history-control-label" id="history-range-label">Период</span>
+            <div class="history-period-settings">
+              <div id="history-period-modes" class="ranges history-period-modes" role="group" aria-label="Вид периода">
+                <button type="button" data-history-period="day" aria-pressed="false">День</button>
+                <button type="button" data-history-period="month" aria-pressed="false">Месяц</button>
+                <button type="button" data-history-period="year" aria-pressed="false">Год</button>
+                <button type="button" data-history-period="all" aria-pressed="false">Всё время</button>
+                <button type="button" data-history-period="rolling" aria-pressed="false" aria-label="Последние" title="Последние"><svg class="ui-icon history-rolling-icon" aria-hidden="true"><use href="/icons.svg#clock"></use></svg><span class="history-rolling-label">Последние</span></button>
+              </div>
+              <div id="history-calendar" class="history-calendar" role="group" aria-label="Календарный период" hidden>
+                <button id="history-calendar-prev" class="button button-quiet history-calendar-prev" type="button" aria-label="Предыдущий период" title="Предыдущий период"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#chevron-down"></use></svg></button>
+                <input id="history-date" type="date" aria-label="Дата графика">
+                <div id="history-month-fields" class="history-month-fields" hidden>
+                  <select id="history-month" aria-label="Месяц графика"></select>
+                  <select id="history-month-year" aria-label="Год для выбранного месяца"></select>
+                </div>
+                <select id="history-year" aria-label="Год графика" hidden></select>
+                <button id="history-calendar-next" class="button button-quiet history-calendar-next" type="button" aria-label="Следующий период" title="Следующий период"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#chevron-down"></use></svg></button>
+              </div>
+              <div id="history-rolling" class="history-period">
+                <div id="ranges" class="ranges" role="group" aria-label="Готовые периоды">
+                  <button type="button" data-hours="0.25">15 мин</button>
+                  <button type="button" data-hours="1">1 ч</button>
+                  <button type="button" data-hours="6">6 ч</button>
+                  <button type="button" data-hours="24">24 ч</button>
+                  <button type="button" data-hours="168">7 д</button>
+                  <button type="button" data-hours="720">30 д</button>
+                </div>
+                <form id="period-form" class="period-form">
+                  <label for="period">Свой период, ч</label>
+                  <input id="period" type="number" min="0.25" max="8760" step="any" inputmode="decimal" value="1" required>
+                  <button type="submit" class="button button-quiet">Применить</button>
+                </form>
+              </div>
+            </div>
+          </div>
+          <div class="series-control" role="group" aria-labelledby="history-metrics-label">
+            <span class="history-control-label" id="history-metrics-label">Показатели</span>
+            <div class="history-metrics">
+              <details class="metric-picker" id="metric-picker">
+                <summary>Выбрать показатели</summary>
+                <div class="metric-picker-controls">
+                  <div class="search metric-picker-search">
+                    <label class="visually-hidden" for="chart-metric-search">Поиск показателей</label>
+                    <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg>
+                    <input type="search" id="chart-metric-search" placeholder="Название или ключ" autocomplete="off">
+                  </div>
+                  <div class="metric-picker-toolbar">
+                    <div class="metric-picker-actions" role="group" aria-label="Выбор показателей">
+                      <button class="button button-quiet" id="metric-select-all" type="button" disabled>Выбрать все</button>
+                      <button class="button button-quiet" id="metric-clear" type="button" disabled>Снять выбор</button>
+                    </div>
+                    <div class="metric-picker-actions metric-category-actions" role="group" aria-label="Отображение категорий">
+                      <button class="button button-quiet" id="metric-collapse-all" type="button" aria-controls="metric-options" disabled>Свернуть все</button>
+                      <button class="button button-quiet" id="metric-expand-all" type="button" aria-controls="metric-options" disabled>Развернуть все</button>
+                    </div>
+                  </div>
+                  <p id="metric-count" role="status" aria-live="polite"></p>
+                </div>
+                <div class="metric-options" id="metric-options" role="group" aria-label="Показатели для графиков"></div>
+              </details>
+              <details class="history-selected">
+                <summary>Управлять рядами</summary>
+                <div id="series-chips" class="series-chips" role="group" aria-label="Выбранные показатели"></div>
+              </details>
+              <label class="availability history-gap-display"><input type="checkbox" id="history-show-gaps" checked> Метки пропусков</label>
+            </div>
+          </div>
+        </div>
+        <div id="history-layout" class="history-layout ranges" role="group" aria-label="Расположение графиков мощности и заряда" hidden>
+          <button type="button" data-history-layout="combined" aria-pressed="true">Общий график</button>
+          <button type="button" data-history-layout="separate" aria-pressed="false">Раздельные</button>
+          <button type="button" id="history-layout-add" hidden>Добавить заряд</button>
+        </div>
+        <div id="history-content" class="history-content" aria-busy="true">
+          <p class="empty-state">Загрузка истории…</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="discharge" class="panel discharge" aria-labelledby="discharge-title" tabindex="-1" data-stage="idle" data-dashboard-panel>
+      <div class="panel-head discharge-head" data-panel-header="discharge">
+        <div>
+          <h2 id="discharge-title" class="section-title"><span class="section-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#gauge"></use></svg></span>Замер разряда</h2>
+          <p id="discharge-instruction" class="fold-header-secondary">Для полного теста заряди батарею до 100% и начни замер, когда нагрузка питается от батареи.</p>
+          <p class="discharge-fold-active">Замер идёт</p>
+        </div>
+        <button id="discharge-toggle" class="button discharge-action with-icon fold-header-secondary" type="button"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#play"></use></svg>Начать замер</button>
+        <button class="fold-toggle" type="button" data-panel-toggle="discharge" data-fold-label="замер разряда" aria-controls="discharge-body" aria-expanded="true" aria-label="Свернуть замер разряда" title="Свернуть замер разряда"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#chevron-down"></use></svg></button>
+      </div>
+      <div id="discharge-body">
+        <p id="discharge-status" class="discharge-status" role="status" tabindex="-1"></p>
+        <dl id="discharge-results" class="discharge-results discharge-result-grid" hidden>
+          <div class="discharge-result-main">
+            <dt>Отдано энергии</dt>
+            <dd id="discharge-energy">—</dd>
+            <dd id="discharge-outputs" class="discharge-result-note"></dd>
+            <dd id="discharge-short-gap-estimate" class="discharge-result-note" hidden></dd>
+          </div>
+          <div id="discharge-soc-result">
+            <dt>Заряд до и после</dt>
+            <dd id="discharge-soc">—</dd>
+          </div>
+          <div id="discharge-timer" hidden>
+            <dt>Прошло</dt>
+            <dd id="discharge-elapsed">0:00</dd>
+          </div>
+        </dl>
+        <p id="discharge-counter-conflict" class="discharge-detail discharge-exclusions" hidden></p>
+        <p id="discharge-exclusions" class="discharge-detail discharge-exclusions" hidden></p>
+        <p id="discharge-missing-result" class="discharge-detail" hidden>Выбери другой период или введи показание ваттметра ниже.</p>
+        <div id="discharge-save-test" class="discharge-save-test" hidden>
+          <form id="discharge-session-form" class="discharge-save-form">
+            <div class="discharge-fields discharge-save-main">
+              <label>Название теста <input id="discharge-session-name" type="text" maxlength="100" required></label>
+              <button id="discharge-session-save" type="submit" class="button discharge-save-primary with-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#save"></use></svg>Сохранить тест</button>
+            </div>
+            <details class="discharge-save-details">
+              <summary>Детали теста</summary>
+              <div class="discharge-fields">
+                <label>Температура батареи, °C <input id="discharge-temperature" type="number" step="any" min="-273.15" placeholder="Из телеметрии"></label>
+                <label>Нагрузка, Вт <input id="discharge-load" type="number" step="any" min="0" placeholder="По желанию"></label>
+                <label class="session-notes">Условия и заметки <input id="discharge-notes" type="text" maxlength="1000" placeholder="Нагрузка, порог отключения"></label>
+              </div>
+            </details>
+          </form>
+        </div>
+        <p id="discharge-save-feedback" class="discharge-status discharge-save-feedback" role="status" tabindex="-1"></p>
+        <details id="discharge-calculation" class="discharge-options" hidden>
+          <summary>Как посчитано</summary>
+          <p class="discharge-detail">Нагрузка может меняться. Энергия берётся со счётчика станции или оценивается по мощности. Оценка коротких пропусков показана отдельно. Время питания от сети или солнечных панелей исключается.</p>
+          <p id="discharge-api-estimate" class="discharge-detail" hidden></p>
+          <p class="discharge-detail">Учтено времени <strong id="discharge-coverage">—</strong></p>
+          <p id="discharge-observed" class="discharge-detail" hidden></p>
+          <ul id="discharge-issues" class="discharge-issues" hidden></ul>
+          <button id="discharge-copy-test" type="button" class="button with-icon" hidden><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#copy"></use></svg>Сохранить копию</button>
+        </details>
+
+        <details class="discharge-options">
+          <summary><span class="summary-label"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#clock"></use></svg>Период из истории</span></summary>
+          <form id="discharge-period" class="discharge-fields">
+            <label>Начало <input id="discharge-start" type="datetime-local" step="1" required></label>
+            <label>Конец <input id="discharge-end" type="datetime-local" step="1" required></label>
+            <button type="submit" class="button">Показать период</button>
+          </form>
+        </details>
+        <details class="discharge-options" id="discharge-comparison" hidden>
+          <summary>Ваттметр и сравнение с эталоном</summary>
+          <p class="discharge-detail">Сравнивай одинаковый диапазон заряда при похожей нагрузке и температуре.</p>
+          <div class="discharge-fields">
+            <label>Показание ваттметра, Вт·ч <input id="discharge-meter" type="number" min="0" step="any" inputmode="decimal" placeholder="По желанию"></label>
+            <label>Эталон новой станции, Вт·ч <input id="discharge-reference" type="number" min="0" step="any" inputmode="decimal" placeholder="Например, 4000"></label>
+          </div>
+          <div id="discharge-manual" class="discharge-manual" hidden>
+            <div class="discharge-fields">
+              <label>Заряд в начале, % <input id="discharge-manual-soc-start" type="number" min="0" max="100" step="any" placeholder="По данным станции"></label>
+              <label>Заряд в конце, % <input id="discharge-manual-soc-end" type="number" min="0" max="100" step="any" placeholder="По данным станции"></label>
+            </div>
+            <label class="discharge-confirmation"><input id="discharge-confirmed" type="checkbox"> Разряд измерен без подзарядки. Диапазон заряда, нагрузка и температура сопоставимы с эталоном.</label>
+          </div>
+          <p id="discharge-ratio" class="discharge-ratio"></p>
+          <p class="discharge-detail">Результат — доля от эталона на выходе AC. Для измерения ёмкости ячеек нужен тест на стороне DC.</p>
+        </details>
+        <details class="discharge-options" id="discharge-session-history">
+          <summary><span class="summary-label"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#history"></use></svg>Сохранённые тесты</span></summary>
+          <p id="discharge-history-feedback" class="discharge-status" role="status"></p>
+          <ul id="discharge-session-list" class="capacity-sessions"></ul>
+        </details>
+      </div>
+    </section>
+
+    <details id="poll-settings" class="panel poll-settings">
+      <summary class="poll-settings-summary">
+        <span class="section-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#clock"></use></svg></span>
+        <span>Частота опроса API</span>
+        <span id="poll-saved">Загрузка</span>
+      </summary>
+      <div class="poll-settings-body">
+        <p class="poll-description">Сначала опрашивается мощность. Вспомогательные запросы выполняются между её замерами. Тайм-ауты могут удлинить интервал.</p>
+        <form id="poll-form">
+          <fieldset id="poll-fields" class="poll-fields" disabled>
+            <div id="poll-presets" class="ranges" role="group" aria-label="Готовые интервалы">
+              <button type="button" data-interval="1" aria-pressed="false">1 с</button>
+              <button type="button" data-interval="5" aria-pressed="false">5 с</button>
+              <button type="button" data-interval="10" aria-pressed="false">10 с</button>
+              <button type="button" data-interval="30" aria-pressed="false">30 с</button>
+              <button type="button" data-interval="300" aria-pressed="false">5 мин</button>
+            </div>
+            <label for="poll-interval">Интервал, секунды</label>
+            <input id="poll-interval" type="number" inputmode="decimal" min="1" max="86400" step="any" required aria-describedby="poll-warning">
+            <button type="submit" class="button">Сохранить</button>
+          </fieldset>
+          <p id="poll-warning" class="poll-warning" hidden></p>
+          <p id="poll-feedback" class="poll-feedback" role="status"></p>
+        </form>
+      </div>
+    </details>
+
+    <section id="telemetry" class="panel telemetry" aria-labelledby="telemetry-title" tabindex="-1" data-dashboard-panel>
+      <div class="panel-head" data-panel-header="telemetry">
+        <div>
+          <h2 id="telemetry-title" class="section-title"><span class="section-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#sliders"></use></svg></span>Все параметры</h2>
+          <p id="telemetry-summary" class="fold-header-secondary">Загрузка параметров…</p>
+        </div>
+        <div class="search fold-header-secondary">
+          <label class="visually-hidden" for="metric-search">Найти параметр</label>
+          <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg>
+          <input type="search" id="metric-search" placeholder="Поиск по имени или ключу" autocomplete="off">
+        </div>
+        <button class="fold-toggle" type="button" data-panel-toggle="telemetry" data-fold-label="параметры станции" aria-controls="telemetry-body" aria-expanded="true" aria-label="Свернуть параметры станции" title="Свернуть параметры станции"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#chevron-down"></use></svg></button>
+      </div>
+      <div id="telemetry-body">
+        <div class="telemetry-bar">
+          <div id="metric-groups" class="metric-groups" aria-label="Группы параметров"></div>
+          <label class="availability"><input type="checkbox" id="available-only"> С данными</label>
+        </div>
+        <div class="table-scroll">
+          <table class="metrics-table">
+            <thead><tr><th scope="col">Параметр</th><th scope="col">Значение</th><th scope="col">Получено</th><th scope="col"><span class="visually-hidden">Добавить на график</span></th></tr></thead>
+            <tbody id="metric-table"><tr><td colspan="4">Ожидание данных сервера…</td></tr></tbody>
+          </table>
+        </div>
+        <details class="methods">
+          <summary>Ответы методов API</summary>
+          <ul id="methods-list"></ul>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer class="shell footer">
+    <span id="poll-source">Marstek</span>
+    <span id="poll-rate">Локальная телеметрия</span>
+    <div class="footer-view-actions">
+      <button type="button" class="button language-picker-trigger" data-language-picker aria-haspopup="dialog" aria-controls="language-picker-dialog" hidden>
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>Язык</span>
+      </button>
+      <a class="button" href="/account">Учётная запись</a>
+    </div>
+  </footer>
+  <div class="visually-hidden" id="announcement" role="status"></div>
+</body>
+</html>

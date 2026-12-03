@@ -1,0 +1,103 @@
+# Marstek Monitor
+
+An unofficial, self-hosted dashboard for Marstek batteries. It collects telemetry on your local network, keeps history in SQLite, and shows live power, charge, temperature, diagnostic readings, and discharge reports in a browser.
+
+- Browse historical charts and export raw samples to CSV.
+- Save discharge tests with measured or estimated AC energy and data coverage.
+- Use the responsive dashboard in any of 22 interface languages. Choose a language from the sign-in screen, account page, or dashboard footer. You can also follow the browser’s language.
+- Protect access with a local administrator account and optional two-factor authentication (TOTP).
+
+[Browse the desktop and mobile screenshot gallery](docs/screenshots.md)
+
+<a href="docs/screenshots/desktop/overview.webp"><img src="docs/screenshots/desktop/overview.webp" width="400" alt="Marstek Monitor desktop overview with battery status and power flow"></a>
+<a href="docs/screenshots/mobile/overview.webp"><img src="docs/screenshots/mobile/overview.webp" width="160" alt="Marstek Monitor mobile overview with bottom navigation"></a>
+
+## Quick start
+
+Install Docker with the Compose plugin on a host that can reach the battery. Run these commands from the project directory.
+
+```sh
+docker compose up -d --build
+docker compose exec -T monitor python auth.py setup-key
+```
+
+Open the dashboard and enter the setup key. Create the administrator account, then enter the battery’s IPv4 address and port. The wizard can check the connection or let you configure it later. [Open the local dashboard](http://127.0.0.1:8080)
+
+| Connection | Default port | Configuration |
+| --- | --- | --- |
+| Local API over UDP | `30000/udp` | Enable Local API in the Marstek mobile app. Use the port configured on the device. |
+| Modbus TCP | `502/tcp` | Set `MARSTEK_PROTOCOL=modbus`. The register map targets Venus E 3.0 with unit ID `1`. |
+
+Available methods, registers, and controls depend on the battery model and firmware. Keep the default polling interval initially and check connection stability before reducing it. [Marstek Device Local API](https://static-eu.marstekcloud.com/ems/resource/agreement/MarstekDeviceOpenApi.pdf) · [Community Venus E 3.0 register map](https://github.com/sphings79/marstek-modbus-suite/blob/main/custom_components/marstek_modbus/registers/e_v3.yaml)
+
+### Optional environment settings
+
+Copy `.env.example` to `.env` when you need to change startup defaults. This Modbus example uses a documentation-only address. Replace it with your battery’s address.
+
+```dotenv
+MARSTEK_PROTOCOL=modbus
+MARSTEK_HOST=192.0.2.10
+MARSTEK_PORT=502
+MARSTEK_POLL_INTERVAL=300
+```
+
+Apply environment changes with `docker compose up -d`. You can change the polling interval in the dashboard. The saved setting takes precedence over `MARSTEK_POLL_INTERVAL`.
+
+## Access and controls
+
+The included Compose file publishes the dashboard on the Docker host’s loopback interface. For remote access, use a private VPN and an HTTPS reverse proxy. Set `MARSTEK_SECURE_COOKIE=1` when the browser connects over HTTPS. Keep the battery’s API ports within your private network.
+
+Enable TOTP in **Account** and save the one-time recovery codes. To recover access from the Docker host, run `docker compose exec monitor python auth.py reset-password`. It prompts for a replacement password, resets TOTP enrollment, and revokes existing login sessions.
+
+Monitoring is read-only by default. To enable supported Modbus writes, configure a separate `MARSTEK_CONTROL_TOKEN` on the server and grant control access in the administrator’s browser. Granting access requires password confirmation and a one-time code if TOTP is enabled. Use the controls for a compatible station and confirm the effect on backup power before changing operational settings.
+
+## History and backups
+
+The named `telemetry` volume stores SQLite history, settings, and the local account. Use a separate Compose project and web port for each physical battery. Container replacement with the same project preserves the volume. `docker compose down -v` deletes it.
+
+You can create a snapshot while the monitor is running.
+
+```sh
+(
+  umask 077
+  mkdir -p backups
+  snapshot=$(mktemp backups/telemetry.XXXXXX) || exit 1
+  trap 'rm -f -- "$snapshot"' EXIT
+  docker compose exec -T monitor python database_backup.py backup > "$snapshot" &&
+    mv "$snapshot" "$snapshot.sqlite3" && printf '%s\n' "$snapshot.sqlite3"
+)
+```
+
+Keep database snapshots, environment files, setup keys, and credentials in private storage. A snapshot contains telemetry and account data.
+
+To restore a snapshot, back up the current database first. Set `snapshot` to the backup file you want to restore. The restore command replaces the database and revokes active sessions.
+
+```sh
+snapshot=backups/telemetry.example.sqlite3
+if [ -s "$snapshot" ]; then
+  docker compose stop monitor &&
+    docker compose run --rm --no-deps -T monitor python database_backup.py restore < "$snapshot" &&
+    docker compose up -d --no-build
+fi
+```
+
+### Reading discharge reports
+
+The report uses reliable energy counters where available and otherwise estimates energy from sampled power. Review the coverage and source shown in the report. For a capacity comparison, use the same charge range, load, and temperature for the reference and the test. The resulting usable AC energy depends on the discharge cutoff and inverter losses.
+
+## Checks
+
+```sh
+docker compose config --quiet
+python3 -m unittest discover -v
+docker compose ps
+curl -sS http://127.0.0.1:8080/api/ready
+```
+
+`/api/health` checks whether the web server responds. `/api/ready` reports telemetry readiness and can show `setup_required` before the first setup finishes. The dashboard, readings, and history require sign-in.
+
+## References
+
+The Local API integration uses the published Marstek protocol. The Modbus integration references the Venus E 3.0 register definitions from the Marstek Modbus Suite project. [Marstek Device Local API](https://static-eu.marstekcloud.com/ems/resource/agreement/MarstekDeviceOpenApi.pdf) · [Marstek Modbus Suite](https://github.com/sphings79/marstek-modbus-suite)
+
+See [Third-party notices](THIRD_PARTY_NOTICES.md) for attribution.

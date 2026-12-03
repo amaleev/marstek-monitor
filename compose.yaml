@@ -1,0 +1,54 @@
+services:
+  monitor:
+    image: ${MARSTEK_IMAGE:-marstek-monitor:0.13.0}
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MARSTEK_PUBLISHED_PORT:-8080}:${MARSTEK_WEB_PORT:-8080}"
+    environment:
+      MARSTEK_HOST: ${MARSTEK_HOST:-}
+      MARSTEK_PROTOCOL: ${MARSTEK_PROTOCOL:-udp}
+      MARSTEK_CONTROL_TOKEN: ${MARSTEK_CONTROL_TOKEN:-}
+      MARSTEK_SECURE_COOKIE: ${MARSTEK_SECURE_COOKIE:-0}
+      MARSTEK_PORT: ${MARSTEK_PORT:-}
+      MARSTEK_POLL_INTERVAL: ${MARSTEK_POLL_INTERVAL:-300}
+      MARSTEK_TIMEOUT: ${MARSTEK_TIMEOUT:-1}
+      MARSTEK_BLE_MAC: ${MARSTEK_BLE_MAC:-}
+      MARSTEK_BROADCAST: ${MARSTEK_BROADCAST:-255.255.255.255}
+      MARSTEK_DB: /data/telemetry.sqlite3
+      MARSTEK_WEB_HOST: 0.0.0.0
+      MARSTEK_WEB_PORT: ${MARSTEK_WEB_PORT:-8080}
+    volumes:
+      - telemetry:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |-
+          import json, os
+          from urllib.error import HTTPError
+          from urllib.request import urlopen
+
+          url = 'http://127.0.0.1:' + os.environ['MARSTEK_WEB_PORT'] + '/api/ready'
+          try:
+              with urlopen(url, timeout=2) as response:
+                  print(response.read().decode())
+          except HTTPError as response:
+              body = response.read().decode()
+              if response.code != 503 or json.loads(body).get('status') != 'setup_required':
+                  raise SystemExit(body)
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  telemetry:
