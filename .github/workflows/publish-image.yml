@@ -1,0 +1,68 @@
+name: Publish container image
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing release tag (vMAJOR.MINOR.PATCH)
+        type: string
+        required: true
+        default: v0.13.0
+
+permissions:
+  contents: read
+  packages: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    if: github.repository == 'amaleev/marstek-monitor' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Validate release tag
+        id: version
+        env:
+          RELEASE_TAG: ${{ inputs.version }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || ${#RELEASE_TAG} -gt 128 ]]; then
+            printf 'The release tag must be of the form vMAJOR.MINOR.PATCH.\n' >&2
+            exit 1
+          fi
+          printf 'tag=%s\n' "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
+          persist-credentials: false
+
+      - name: Set up multi-platform builds
+        run: |
+          # tonistiigi/binfmt:qemu-v10.2.3
+          docker run --privileged --rm \
+            docker.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 \
+            --install arm64
+          docker buildx create --driver docker-container --use
+
+      - name: Log in to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and publish the release image
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          revision=$(git rev-parse HEAD)
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=${RELEASE_TAG#v}" \
+            --label "org.opencontainers.image.revision=$revision" \
+            --label org.opencontainers.image.licenses=MIT \
+            --tag "ghcr.io/amaleev/marstek-monitor:$RELEASE_TAG" \
+            --push .
