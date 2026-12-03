@@ -14,10 +14,20 @@ An unofficial, self-hosted dashboard for Marstek batteries. It collects telemetr
 
 ## Quick start
 
-Install Docker with the Compose plugin on a host that can reach the battery. Run these commands from the project directory.
+Install Docker with the Compose plugin on a host that can reach the battery. Get the Compose configuration for `v0.13.0` and set the image in `.env`.
 
 ```sh
-docker compose up -d --build
+git clone --branch v0.13.0 --depth 1 https://github.com/amaleev/marstek-monitor.git
+cd marstek-monitor
+cp .env.example .env
+printf '\nMARSTEK_IMAGE=ghcr.io/amaleev/marstek-monitor:v0.13.0\n' >> .env
+```
+
+If you already have a checkout, add or update `MARSTEK_IMAGE` in its `.env` file and keep your existing settings. Pull the image and start the monitor.
+
+```sh
+docker compose pull monitor
+docker compose up -d --no-build
 docker compose exec -T monitor python auth.py setup-key
 ```
 
@@ -30,9 +40,18 @@ Open the dashboard and enter the setup key. Create the administrator account, th
 
 Available methods, registers, and controls depend on the battery model and firmware. Keep the default polling interval initially and check connection stability before reducing it. [Marstek Device Local API](https://static-eu.marstekcloud.com/ems/resource/agreement/MarstekDeviceOpenApi.pdf) · [Community Venus E 3.0 register map](https://github.com/sphings79/marstek-modbus-suite/blob/main/custom_components/marstek_modbus/registers/e_v3.yaml)
 
+### Optional build from source
+
+To build from the `v0.13.0` checkout, set `MARSTEK_IMAGE=marstek-monitor:0.13.0` in `.env`. Run the following commands, then follow the dashboard setup above.
+
+```sh
+docker compose up -d --build
+docker compose exec -T monitor python auth.py setup-key
+```
+
 ### Optional environment settings
 
-Copy `.env.example` to `.env` when you need to change startup defaults. This Modbus example uses a documentation-only address. Replace it with your battery’s address.
+Edit `.env` to change startup defaults. If you do not have one yet, copy `.env.example` to `.env` first. Shell environment variables take precedence over `.env`. This Modbus example uses a documentation-only address. Replace it with your battery’s address.
 
 ```dotenv
 MARSTEK_PROTOCOL=modbus
@@ -41,7 +60,7 @@ MARSTEK_PORT=502
 MARSTEK_POLL_INTERVAL=300
 ```
 
-Apply environment changes with `docker compose up -d`. You can change the polling interval in the dashboard. The saved setting takes precedence over `MARSTEK_POLL_INTERVAL`.
+Apply environment changes with `docker compose up -d --no-build`. You can change the polling interval in the dashboard. The saved setting takes precedence over `MARSTEK_POLL_INTERVAL`.
 
 ## Access and controls
 
