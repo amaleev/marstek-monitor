@@ -100,4 +100,6 @@ curl -sS http://127.0.0.1:8080/api/ready
 
 The Local API integration uses the published Marstek protocol. The Modbus integration references the Venus E 3.0 register definitions from the Marstek Modbus Suite project. [Marstek Device Local API](https://static-eu.marstekcloud.com/ems/resource/agreement/MarstekDeviceOpenApi.pdf) · [Marstek Modbus Suite](https://github.com/sphings79/marstek-modbus-suite)
 
-See [Third-party notices](THIRD_PARTY_NOTICES.md) for attribution.
+## License
+
+Marstek Monitor is released under the [MIT License](LICENSE). See [Third-party notices](THIRD_PARTY_NOTICES.md) for upstream attribution.
