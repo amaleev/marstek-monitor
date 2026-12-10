@@ -64,6 +64,47 @@ class AuthStoreTest(unittest.TestCase):
         self.clock.return_value += SESSION_TTL
         self.assertIsNone(self.store.session(token))
 
+    def test_account_session_lifetime_rearms_current_and_future_sessions(self):
+        current = self.setup_account()
+        other, _ = self.store.login("admin", self.password)
+        self.assertEqual(self.store.session(current).get("session_ttl"), SESSION_TTL)
+
+        week = 7 * 86_400
+        self.store.set_session_ttl(current, week)
+        reopened = AuthStore(self.path)
+        later, _ = reopened.login("admin", self.password)
+        self.clock.return_value += SESSION_TTL
+        self.assertIsNone(reopened.session(other))
+        for token in (current, later):
+            self.assertEqual(reopened.session(token)["session_ttl"], week)
+        self.clock.return_value += week - SESSION_TTL
+        self.assertIsNone(reopened.session(current))
+        self.assertIsNone(reopened.session(later))
+
+    def test_existing_database_keeps_its_account_and_session_after_upgrade(self):
+        current = self.setup_account()
+        with sqlite3.connect(self.path) as db:
+            db.execute("ALTER TABLE auth_account DROP COLUMN session_ttl")
+        upgraded = AuthStore(self.path)
+        self.assertEqual(upgraded.session(current)["session_ttl"], SESSION_TTL)
+        self.assertEqual(upgraded.login("admin", self.password)[1]["username"], "admin")
+        self.clock.return_value += SESSION_TTL
+        self.assertIsNone(upgraded.session(current))
+
+    def test_session_until_logout_can_be_reverted_or_revoked(self):
+        current = self.setup_account()
+        self.assertEqual(self.store.session(current).get("session_ttl"), SESSION_TTL)
+        self.store.set_session_ttl(current, 0)
+        later, _ = self.store.login("admin", self.password)
+        self.clock.return_value += 500 * 86_400
+        for token in (current, later):
+            self.assertEqual(self.store.session(token)["session_ttl"], 0)
+        self.store.logout(later)
+        self.assertIsNone(self.store.session(later))
+        self.store.set_session_ttl(current, SESSION_TTL)
+        self.clock.return_value += SESSION_TTL
+        self.assertIsNone(self.store.session(current))
+
     def test_admin_can_issue_control_for_one_session_and_one_authority(self):
         token = self.setup_account()
         other, _ = self.store.login("admin", self.password)

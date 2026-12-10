@@ -20,6 +20,7 @@ from urllib.parse import quote, urlencode
 
 
 SESSION_TTL = 12 * 60 * 60
+SESSION_TTL_OPTIONS = frozenset({0, SESSION_TTL, 86_400, 7 * 86_400, 30 * 86_400, 90 * 86_400})
 TOTP_PERIOD = 30
 ENROLLMENT_TTL = 10 * 60
 SCRYPT_N = 2**16
@@ -149,6 +150,10 @@ class AuthStore:
                     code_hash TEXT PRIMARY KEY
                 );
             """)
+        with self._connection(write=True) as db:
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(auth_account)")}
+            if "session_ttl" not in columns:
+                db.execute(f"ALTER TABLE auth_account ADD COLUMN session_ttl INTEGER NOT NULL DEFAULT {SESSION_TTL}")
 
     @contextmanager
     def _connection(self, *, write=False):
@@ -165,9 +170,9 @@ class AuthStore:
     @staticmethod
     def _session_account(db, digest, now):
         return db.execute("""
-            SELECT auth_account.*, s.control_fingerprint, s.pending_secret, s.pending_until
+            SELECT auth_account.*, s.expires AS session_expires, s.control_fingerprint, s.pending_secret, s.pending_until
             FROM auth_sessions AS s CROSS JOIN auth_account
-            WHERE s.token_hash = ? AND s.expires > ? AND auth_account.id = 1
+            WHERE s.token_hash = ? AND (s.expires = 0 OR s.expires > ?) AND auth_account.id = 1
         """, (digest, now)).fetchone()
 
     @staticmethod
@@ -185,7 +190,8 @@ class AuthStore:
     @staticmethod
     def _view(row):
         return {"username": row["username"], "totp_enabled": row["totp_secret"] is not None,
-                "control_fingerprint": row["control_fingerprint"]}
+                "control_fingerprint": row["control_fingerprint"], "session_ttl": row["session_ttl"],
+                "session_expires": row["session_expires"]}
 
     @staticmethod
     def _session_digest(token):
@@ -194,13 +200,14 @@ class AuthStore:
     def _new_session(self, db, now):
         token = secrets.token_urlsafe(32)
         digest = self._session_digest(token)
-        db.execute("DELETE FROM auth_sessions WHERE expires <= ?", (now,))
+        db.execute("DELETE FROM auth_sessions WHERE expires != 0 AND expires <= ?", (now,))
         db.execute("""
             DELETE FROM auth_sessions WHERE token_hash IN (
-                SELECT token_hash FROM auth_sessions ORDER BY expires DESC LIMIT -1 OFFSET 63
+                SELECT token_hash FROM auth_sessions ORDER BY rowid DESC LIMIT -1 OFFSET 63
             )
         """)
-        db.execute("INSERT INTO auth_sessions(token_hash, expires) VALUES (?, ?)", (digest, now + SESSION_TTL))
+        ttl = self._account(db)["session_ttl"]
+        db.execute("INSERT INTO auth_sessions(token_hash, expires) VALUES (?, ?)", (digest, now + ttl if ttl else 0))
         return token, self._view(self._required_session(db, digest, now))
 
     def setup_required(self):
@@ -260,6 +267,17 @@ class AuthStore:
         with self._connection() as db:
             row = self._session_account(db, digest, time.time())
         return self._view(row) if row is not None else None
+
+    def set_session_ttl(self, token, ttl):
+        if type(ttl) is not int or ttl not in SESSION_TTL_OPTIONS:
+            raise AuthError(400, "Выбери допустимый срок сессии.", "invalid_session_ttl")
+        digest = self._session_digest(token)
+        with self._connection(write=True) as db:
+            now = time.time()
+            self._required_session(db, digest, now)
+            db.execute("UPDATE auth_account SET session_ttl = ? WHERE id = 1", (ttl,))
+            db.execute("UPDATE auth_sessions SET expires = ? WHERE token_hash = ?", (now + ttl if ttl else 0, digest))
+            return self._view(self._required_session(db, digest, now))
 
     @staticmethod
     def _consume_second_factor(db, account, code, now):

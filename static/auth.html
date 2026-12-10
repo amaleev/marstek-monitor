@@ -187,6 +187,25 @@
           </div>
         </section>
 
+        <section class="auth-inset" aria-labelledby="session-title">
+          <h2 id="session-title">Вход в аккаунт</h2>
+          <form method="post" id="session-form">
+            <label>Срок действия сессии
+              <select name="session_ttl" aria-describedby="session-hint">
+                <option value="43200">12 часов</option>
+                <option value="86400">1 день</option>
+                <option value="604800">7 дней</option>
+                <option value="2592000">30 дней</option>
+                <option value="7776000">90 дней</option>
+                <option value="0">До выхода из аккаунта</option>
+              </select>
+            </label>
+            <p id="session-hint">Срок применяется к текущей сессии и при следующих входах.</p>
+            <button type="submit" class="auth-button auth-secondary">Сохранить</button>
+          </form>
+          <div role="status"><p id="session-message" class="auth-message"></p></div>
+        </section>
+
         <details class="auth-inset" id="password-details">
           <summary>Сменить пароль</summary>
           <form method="post" id="password-form">

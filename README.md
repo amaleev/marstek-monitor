@@ -14,13 +14,13 @@ An unofficial, self-hosted dashboard for Marstek batteries. It collects telemetr
 
 ## Quick start
 
-Install Docker with the Compose plugin on a host that can reach the battery. Get the Compose configuration for `v0.13.1` and set the image in `.env`.
+Install Docker with the Compose plugin on a host that can reach the battery. Get the Compose configuration for `v0.13.2` and set the image in `.env`.
 
 ```sh
-git clone --branch v0.13.1 --depth 1 https://github.com/amaleev/marstek-monitor.git
+git clone --branch v0.13.2 --depth 1 https://github.com/amaleev/marstek-monitor.git
 cd marstek-monitor
 cp .env.example .env
-printf '\nMARSTEK_IMAGE=ghcr.io/amaleev/marstek-monitor:v0.13.1\n' >> .env
+printf '\nMARSTEK_IMAGE=ghcr.io/amaleev/marstek-monitor:v0.13.2\n' >> .env
 ```
 
 If you already have a checkout, add or update `MARSTEK_IMAGE` in its `.env` file and keep your existing settings. Pull the image and start the monitor.
@@ -42,7 +42,7 @@ Available methods, registers, and controls depend on the battery model and firmw
 
 ### Optional build from source
 
-To build from the `v0.13.1` checkout, set `MARSTEK_IMAGE=marstek-monitor:0.13.1` in `.env`. Run the following commands, then follow the dashboard setup above.
+To build from the `v0.13.2` checkout, set `MARSTEK_IMAGE=marstek-monitor:0.13.2` in `.env`. Run the following commands, then follow the dashboard setup above.
 
 ```sh
 docker compose up -d --build
@@ -67,6 +67,8 @@ Apply environment changes with `docker compose up -d --no-build`. You can change
 The included Compose file publishes the dashboard on the Docker host’s loopback interface. For remote access, use a private VPN and an HTTPS reverse proxy. Set `MARSTEK_SECURE_COOKIE=1` when the browser connects over HTTPS. Keep the battery’s API ports within your private network.
 
 Enable TOTP in **Account** and save the one-time recovery codes. To recover access from the Docker host, run `docker compose exec monitor python auth.py reset-password`. It prompts for a replacement password, resets TOTP enrollment, and revokes existing login sessions.
+
+In **Account → Account sign-in**, choose a session duration from 12 hours to 90 days or select **Until I sign out**. Saving applies to the current browser and future sign-ins. The server keeps a session without a deadline until it is revoked and renews its browser cookie when you open the monitor or account page. Clearing cookies can require a new sign-in.
 
 Monitoring is read-only by default. To enable supported Modbus writes, configure a separate `MARSTEK_CONTROL_TOKEN` on the server and grant control access in the administrator’s browser. Granting access requires password confirmation and a one-time code if TOTP is enabled. Use the controls for a compatible station and confirm the effect on backup power before changing operational settings.
 

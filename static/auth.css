@@ -52,9 +52,10 @@
 
 .auth-card label { display: grid; gap: .35rem; min-inline-size: 0; font-weight: 600; }
 
-.auth-card input {
+.auth-card :is(input, select) {
   display: block;
   inline-size: 100%;
+  max-inline-size: none;
   min-block-size: 44px;
   padding: .55rem .7rem;
   border: 1px solid var(--border);

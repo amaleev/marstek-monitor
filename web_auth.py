@@ -3,15 +3,17 @@
 import hashlib
 import hmac
 from ipaddress import IPv4Address
+import math
 import threading
 import time
 from collections import OrderedDict
 from http.cookies import CookieError, SimpleCookie
 
-from auth import AuthError, SESSION_TTL, allows_control
+from auth import AuthError, allows_control
 
 
 COOKIE_NAME = "marstek_session"
+PERSISTENT_COOKIE_AGE = 400 * 86_400
 HTML = "text/html; charset=utf-8"
 PUBLIC_PATHS = frozenset({
     "/api/health", "/auth.css", "/auth.js", "/theme.js",
@@ -70,6 +72,7 @@ class AuthHTTPMixin:
             "username": self.browser_account["username"],
             "role": "admin",
             "totp_enabled": self.browser_account["totp_enabled"],
+            "session_ttl": self.browser_account["session_ttl"],
             "csrf_token": csrf_token(self.browser_token),
             "control_available": bool(self.control_fingerprint()),
             "control_remembered": self.remembered_control(),
@@ -101,6 +104,8 @@ class AuthHTTPMixin:
         if path in PUBLIC_PATHS:
             return False
         self.read_session()
+        if self.browser_account and not self.browser_account["session_expires"] and path in {"/", "/account"}:
+            self.response_cookie = self.cookie_header(self.browser_token, PERSISTENT_COOKIE_AGE)
         if path == "/api/auth/status":
             self.send_json(200, self.account_status())
             return True
@@ -145,6 +150,7 @@ class AuthHTTPMixin:
             "/api/auth/totp/start": "totp_start",
             "/api/auth/totp/confirm": "totp_confirm", "/api/auth/totp/disable": "totp_disable",
             "/api/auth/password": "password",
+            "/api/auth/session": "session",
         }
         action = actions.get(path)
         if action is None:
@@ -157,14 +163,16 @@ class AuthHTTPMixin:
     def accept_session(self, token, view):
         self.browser_token = token
         self.browser_account = view
-        self.response_cookie = self.cookie_header(token, SESSION_TTL)
+        expires = view["session_expires"]
+        age = max(0, math.ceil(expires - time.time())) if expires else PERSISTENT_COOKIE_AGE
+        self.response_cookie = self.cookie_header(token, age)
         return self.account_status()
 
     def auth_action(self, action, data):
         if not isinstance(data, dict):
             raise ValueError("Ожидается объект JSON.")
         store = self.server.auth
-        if action not in {"logout"} and not (action == "control" and data.get("forget") is True):
+        if action not in {"logout", "session"} and not (action == "control" and data.get("forget") is True):
             self.server.auth_rate.check(self.client_address[0])
         if action == "setup":
             return self.accept_session(*store.setup(data.get("setup_key"), data.get("username"), data.get("password"),
@@ -176,6 +184,8 @@ class AuthHTTPMixin:
             store.logout(token)
             self.response_cookie = self.cookie_header("", 0)
             return {"authenticated": False}
+        if action == "session":
+            return self.accept_session(token, store.set_session_ttl(token, data.get("session_ttl")))
         if action == "control_issue":
             authority = self.control_fingerprint()
             if not authority:

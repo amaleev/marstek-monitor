@@ -9,7 +9,7 @@ on:
         description: Existing release tag (vMAJOR.MINOR.PATCH)
         type: string
         required: true
-        default: v0.13.1
+        default: v0.13.2
 
 permissions:
   contents: read

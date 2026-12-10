@@ -13,15 +13,18 @@
   const controlAccess = find("control");
   const controlIssue = find("control-issue");
   const controlMessage = find("control-message");
+  const sessionForm = find("session-form");
+  const sessionDuration = sessionForm.elements.session_ttl;
+  const sessionMessage = find("session-message");
   const passwordForm = find("password-form");
   let account = null;
   let station = null;
   let recoveryCodes = [];
   let busy = false;
 
-  function feedback(text = "", error = false) {
-    message.textContent = text;
-    message.dataset.state = error ? "error" : "ok";
+  function feedback(text = "", error = false, target = message) {
+    target.textContent = text;
+    target.dataset.state = error ? "error" : "ok";
   }
 
   function showView(name) {
@@ -78,9 +81,9 @@
     });
   }
 
-  function updateAccount({ authenticated, username, totp_enabled, csrf_token, role, control_available, control_remembered }) {
+  function updateAccount({ authenticated, username, totp_enabled, csrf_token, role, control_available, control_remembered, session_ttl }) {
     account = authenticated
-      ? { authenticated, username, totp_enabled, csrf_token, role, control_available, control_remembered }
+      ? { authenticated, username, totp_enabled, csrf_token, role, control_available, control_remembered, session_ttl }
       : null;
   }
 
@@ -175,6 +178,8 @@
     field.hidden = !enabled;
     field.querySelector("input").disabled = !enabled;
     field.querySelector("input").required = enabled;
+    sessionDuration.value = account.session_ttl ?? "43200";
+    feedback("", false, sessionMessage);
     clearPairing();
     showControlAccess();
   }
@@ -195,8 +200,7 @@
   }
 
   function controlFeedback(text = "", error = false) {
-    controlMessage.textContent = text;
-    controlMessage.dataset.state = error ? "error" : "ok";
+    feedback(text, error, controlMessage);
   }
 
   bind(controlIssue, async ({ password, code }) => {
@@ -284,6 +288,17 @@
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
+
+  bind(sessionForm, async ({ session_ttl }) => {
+    sessionDuration.disabled = true;
+    try {
+      updateAccount(await request("/api/auth/session", { session_ttl: Number(session_ttl) }));
+      sessionDuration.value = account.session_ttl;
+      feedback(l10n.t("Срок сессии сохранён."), false, sessionMessage);
+    } finally {
+      sessionDuration.disabled = false;
+    }
+  }, (text, error) => feedback(text, error, sessionMessage));
 
   bind(passwordForm, async ({ current_password, new_password, code }) => {
     updateAccount(await request("/api/auth/password", { current_password, new_password, code: code?.trim() || undefined }));

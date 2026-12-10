@@ -5,6 +5,7 @@ import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from http.cookies import SimpleCookie
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -82,6 +83,11 @@ class WebAuthTest(unittest.TestCase):
         self.assertIn("HttpOnly", headers["Set-Cookie"])
         self.assertIn("SameSite=Strict", headers["Set-Cookie"])
 
+    def session_cookie(self, headers):
+        cookie = SimpleCookie(headers["Set-Cookie"])
+        self.assertIn("marstek_session", cookie, headers["Set-Cookie"])
+        return cookie["marstek_session"]
+
     def test_dashboard_api_and_csv_require_session(self):
         status, _, headers = self.api("GET", "/")
         self.assertEqual(status, 303)
@@ -136,6 +142,67 @@ class WebAuthTest(unittest.TestCase):
         self.assertEqual(self.api("POST", "/api/auth/logout", {}, authenticated=True)[0], 200)
         self.assertEqual(self.api("GET", "/api/latest", authenticated=True)[0], 401)
         self.assertEqual(self.server.store.get_poll_interval(5), 10)
+
+    def test_finite_session_lifetimes_set_matching_cookie_max_age(self):
+        self.bootstrap()
+        status, profile, _ = self.api("GET", "/api/auth/status", authenticated=True)
+        self.assertEqual(status, 200)
+        self.assertEqual(profile.get("session_ttl"), 43200)
+
+        for ttl in (86400, 604800, 2592000, 7776000, 43200):
+            with self.subTest(ttl=ttl):
+                status, profile, headers = self.api("POST", "/api/auth/session", {"session_ttl": ttl},
+                                                    authenticated=True)
+                self.assertEqual(status, 200, profile)
+                self.assertEqual(profile["session_ttl"], ttl)
+                cookie = self.session_cookie(headers)
+                self.assertEqual(cookie["max-age"], str(ttl))
+                self.assertEqual(f"{cookie.key}={cookie.value}", self.cookie)
+
+    def test_session_lifetime_requires_authenticated_csrf_and_a_supported_integer(self):
+        self.bootstrap()
+        path = "/api/auth/session"
+        preference = {"session_ttl": 0}
+        self.assertEqual(self.api("POST", path, preference)[0], 401)
+        self.assertEqual(self.api("POST", path, preference, authenticated=True, csrf=False)[0], 403)
+        for payload in ({}, {"session_ttl": None}, {"session_ttl": False}, {"session_ttl": "0"},
+                        {"session_ttl": 0.0}, {"session_ttl": -1}, {"session_ttl": 3600}):
+            with self.subTest(payload=payload):
+                self.assertEqual(self.api("POST", path, payload, authenticated=True)[0], 400)
+        self.assertEqual(self.api("GET", "/api/auth/status", authenticated=True)[1]["session_ttl"], 43200)
+
+    def test_persistent_session_survives_default_expiry_and_is_revocable(self):
+        with patch("auth.time.time", return_value=1_800_000_000) as clock:
+            self.bootstrap()
+            status, profile, headers = self.api("POST", "/api/auth/session", {"session_ttl": 0},
+                                                authenticated=True)
+            self.assertEqual(status, 200, profile)
+            self.assertEqual(profile["session_ttl"], 0)
+            cookie = self.session_cookie(headers)
+            self.assertEqual(f"{cookie.key}={cookie.value}", self.cookie)
+            max_age = cookie["max-age"]
+            self.assertGreater(int(max_age), 7776000)
+
+            clock.return_value += 43201
+            for path in ("/", "/account"):
+                with self.subTest(path=path):
+                    status, _, headers = self.api("GET", path, authenticated=True)
+                    self.assertEqual(status, 200)
+                    renewed = self.session_cookie(headers)
+                    self.assertEqual(renewed.value, cookie.value)
+                    self.assertEqual(renewed["max-age"], max_age)
+
+            status, _, headers = self.api("POST", "/api/auth/logout", {}, authenticated=True)
+            self.assertEqual(status, 200)
+            self.assertEqual(self.session_cookie(headers)["max-age"], "0")
+            self.assertFalse(self.api("GET", "/api/auth/status", authenticated=True)[1]["authenticated"])
+
+            status, profile, headers = self.api("POST", "/api/auth/login", {
+                "username": "operator", "password": self.password,
+            })
+            self.assertEqual(status, 200, profile)
+            self.assertEqual(profile["session_ttl"], 0)
+            self.assertEqual(self.session_cookie(headers)["max-age"], max_age)
 
     def test_first_admin_can_use_the_wizard_without_a_key_from_the_trusted_peer(self):
         self.server.settings.setup_trusted_network = IPv4Network("127.0.0.1/32")
