@@ -3,6 +3,7 @@ from ipaddress import IPv4Network
 import json
 import tempfile
 import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from http.cookies import SimpleCookie
@@ -94,7 +95,7 @@ class WebAuthTest(unittest.TestCase):
         self.assertEqual(headers["Location"], "/login")
         self.assertEqual(self.api("GET", "/api/auth/status")[1], {"authenticated": False, "setup_required": True})
         for path in ("/api/latest", "/api/history.csv?metric=ES.GetStatus.bat_soc", "/api/suite/control",
-                     "/api/device", "/api/discharge/sessions", "/api/poll/quality"):
+                     "/api/device", "/api/discharge/sessions", "/api/poll/quality", "/api/outage"):
             with self.subTest(path=path):
                 self.assertEqual(self.api("GET", path)[0], 401)
         self.assertEqual(self.api("GET", "/api/health")[0], 200)
@@ -142,6 +143,43 @@ class WebAuthTest(unittest.TestCase):
         self.assertEqual(self.api("POST", "/api/auth/logout", {}, authenticated=True)[0], 200)
         self.assertEqual(self.api("GET", "/api/latest", authenticated=True)[0], 401)
         self.assertEqual(self.server.store.get_poll_interval(5), 10)
+
+    def test_outage_settings_and_forecast_use_the_authenticated_dashboard_api(self):
+        self.bootstrap()
+        path = "/api/outage"
+        self.assertEqual(self.api("GET", path, authenticated=True)[1]["status"], "off")
+        now = int(time.time())
+        settings = {"mode": "manual", "start": now - 3600, "end": now + 3600, "load_w": 500}
+        self.assertEqual(self.api("PUT", path, settings, authenticated=True, csrf=False)[0], 403)
+        self.assertEqual(self.api("PUT", path, settings, authenticated=True)[0], 200)
+        self.server.store.record("ES.GetStatus", now, {"bat_soc": 60, "bat_cap": 5000, "bat_power": -700}, None)
+        status, body, _ = self.api("GET", path + "?reserve=20&target=100", authenticated=True)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["settings"]["end"], now + 3600)
+        self.assertEqual(body["forecast"]["reserve_percent"], 20)
+        self.assertEqual(body["forecast"]["status"], "enough")
+        self.assertEqual(body["forecast"]["load_w"], 500)
+        self.server.store.record("ES.GetStatus", now + 0.1, None, "timeout")
+        self.assertEqual(self.api("GET", path, authenticated=True)[1]["forecast"]["status"], "telemetry")
+        self.assertEqual(self.api("GET", "/outage.js", authenticated=True)[0], 200)
+
+    def test_outage_rechecks_end_publication_when_window_expires_during_fetch(self):
+        self.bootstrap()
+        path = "/api/outage"
+        self.assertEqual(self.api("PUT", path, {"mode": "auto", "region": "kyiv", "queue": "1.1"},
+                                  authenticated=True)[0], 200)
+        now = int(time.time())
+        next_window = (now + 1800, now + 3600)
+        pending = {"status": "ready", "sources": ["YASNO"],
+                   "windows": [(now - 3600, now + 1), next_window], "uncertain_end": False}
+        updated = {**pending, "windows": [next_window], "uncertain_end": True}
+        with (patch("server.time", wraps=time) as clock,
+              patch.object(self.server.outage_client, "schedule", side_effect=[pending, updated])):
+            clock.time.side_effect = [now, now + 2]
+            status, body, _ = self.api("GET", path, authenticated=True)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["forecast"]["start"], next_window[0])
+        self.assertTrue(body["uncertain_end"])
 
     def test_finite_session_lifetimes_set_matching_cookie_max_age(self):
         self.bootstrap()

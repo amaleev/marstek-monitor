@@ -23,6 +23,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from auth import AuthError, AuthStore
 from discharge import discharge_report, normal_poll_gap, numeric, retry_allowance, sample_values
 from localization import language_catalog
+from outage import DEFAULT_OUTAGE, estimate_outage, outage_settings
+from outage_schedule import REGIONS, ScheduleClient
 from sessions import Sessions
 from storage import Storage
 from suite import EnergyHistory, battery_forecast, battery_summary
@@ -36,6 +38,7 @@ STATIC_FILES = {
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/dashboard-ux.css": ("dashboard-ux.css", "text/css; charset=utf-8"),
     "/overview-release.css": ("overview-release.css", "text/css; charset=utf-8"),
+    "/outage.js": ("outage.js", "text/javascript; charset=utf-8"),
     "/discharge-release.css": ("discharge-release.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/auth.js": ("auth.js", "text/javascript; charset=utf-8"),
@@ -384,6 +387,7 @@ class MonitorHTTPServer(ThreadingHTTPServer):
         self.auth_rate = AuthRateLimit()
         self.telemetry_health = TelemetryHealth()
         self.sessions = Sessions(store, settings.interval)
+        self.outage_client = ScheduleClient()
         self.control_cache = None
         self.energy_lock = threading.Lock()
         self.energy_cache = {}
@@ -471,6 +475,38 @@ class MonitorHandler(AuthHTTPMixin, BaseHTTPRequestHandler):
         interval = polling_interval(data)
         self.server.polling.update(interval)
         return {"interval": interval}
+
+    def update_outage(self, data):
+        config = outage_settings(data)
+        self.server.store.set_outage_settings(config)
+        return {"settings": config}
+
+    def outage_status(self, query):
+        config = self.server.store.get_outage_settings() or DEFAULT_OUTAGE
+        response = {"settings": config, "regions": REGIONS, "status": config["mode"],
+                    "sources": [], "forecast": None}
+        if config["mode"] == "off":
+            return response
+
+        reserve, target = forecast_limits(parse_qs(query, keep_blank_values=True, max_num_fields=2))
+        now = time.time()
+        if config["mode"] == "auto":
+            location = config["region"], config["queue"]
+            schedule = self.server.outage_client.schedule(*location, now)
+            now = time.time()
+            if schedule["windows"] and schedule["windows"][0][1] <= now:
+                schedule = self.server.outage_client.schedule(*location, now)
+        else:
+            window = (config["start"], config["end"])
+            schedule = {"status": "ready" if window[1] > now else "ended", "sources": [],
+                        "windows": [window] if window[1] > now else []}
+        response.update(status=schedule["status"], sources=schedule["sources"],
+                        uncertain_end=schedule.get("uncertain_end", False))
+        if schedule["windows"]:
+            interval, _, _ = self.server.polling.snapshot()
+            response["forecast"] = estimate_outage(self.server.store.latest(), now, interval, reserve, target,
+                                                   schedule["windows"][0], config["load_w"])
+        return response
 
     def device_info(self):
         settings = self.server.settings
@@ -572,6 +608,8 @@ class MonitorHandler(AuthHTTPMixin, BaseHTTPRequestHandler):
             self.handle_json_write(self.update_interval, 200, 1024)
         elif self.path == "/api/device":
             self.handle_json_write(self.update_device, 200, 1024)
+        elif self.path == "/api/outage":
+            self.handle_json_write(self.update_outage, 200, 1024)
         else:
             self.send_json(404, {"error": "Страница не найдена"})
 
@@ -641,6 +679,8 @@ class MonitorHandler(AuthHTTPMixin, BaseHTTPRequestHandler):
                                headers={"Vary": "Cookie, Accept-Language"})
             elif url.path == "/api/device":
                 self.send_json(200, self.device_info())
+            elif url.path == "/api/outage":
+                self.send_json(200, self.outage_status(url.query))
             elif url.path == "/api/ready":
                 interval, _, _, station = self.server.polling.collection_snapshot()
                 readiness = self.server.telemetry_health.readiness(interval, self.server.settings.timeout)

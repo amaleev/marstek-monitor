@@ -24,6 +24,7 @@
   <script defer src="/poll-quality.js"></script>
   <script defer src="/discharge-coverage.js"></script>
   <script defer src="/discharge.js"></script>
+  <script defer src="/outage.js"></script>
   <script defer src="/suite.js"></script>
 </head>
 <body>
@@ -162,6 +163,46 @@
               <dd class="kpi-note" id="overview-mode-note" hidden></dd>
             </div>
           </dl>
+          <section class="overview-outage" id="outage" aria-labelledby="outage-title">
+            <div class="outage-heading">
+              <span class="section-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#clock"></use></svg></span>
+              <div>
+                <h2 id="outage-title">Хватит ли заряда до конца отключения?</h2>
+                <p id="outage-window" class="outage-note" hidden></p>
+              </div>
+            </div>
+            <div id="outage-result" class="outage-result" role="status">
+              <p id="outage-verdict">Загрузка…</p>
+              <p id="outage-note" class="outage-note" hidden></p>
+            </div>
+            <details>
+              <summary>Настроить прогноз отключений</summary>
+              <form id="outage-form">
+                <fieldset id="outage-fields" disabled>
+                  <label for="outage-mode">Расписание отключений</label>
+                  <select id="outage-mode">
+                    <option value="off">Выключено</option>
+                    <option value="auto">Автоматически (Украина)</option>
+                    <option value="manual">Вручную</option>
+                  </select>
+                  <div id="outage-auto-fields" class="outage-fields-row" hidden>
+                    <label>Регион и оператор <select id="outage-region" required></select></label>
+                    <label>Группа отключений <input id="outage-queue" type="text" placeholder="1.1" maxlength="4" pattern="[1-9][0-9]?\.[12]" autocomplete="off" required></label>
+                  </div>
+                  <div id="outage-manual-fields" class="outage-fields-row" hidden>
+                    <label>Начало отключения <input id="outage-start" type="datetime-local" required></label>
+                    <label>Конец отключения <input id="outage-end" type="datetime-local" required></label>
+                  </div>
+                  <label id="outage-load-field" hidden>Ожидаемая мощность разряда, Вт
+                    <input id="outage-load" type="number" min="1" max="100000" step="any" inputmode="decimal" aria-describedby="outage-load-hint">
+                    <small id="outage-load-hint" class="outage-note">Если поле пустое, во время отключения используется текущая мощность разряда батареи.</small>
+                  </label>
+                  <button class="button with-icon" type="submit"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#save"></use></svg>Сохранить</button>
+                </fieldset>
+                <p id="outage-feedback" class="outage-note" role="status"></p>
+              </form>
+            </details>
+          </section>
         </div>
       </div>
       <details id="device-setup" class="panel device-setup">

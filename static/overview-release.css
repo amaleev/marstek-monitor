@@ -305,6 +305,34 @@
 .overview-essentials .kpi-reading { margin-top: 4px; min-height: 0; font-size: clamp(20px, 3vw, 28px); }
 .overview-essentials .overview-mode-reading { font-size: clamp(16px, 2.25vw, 22px); overflow-wrap: anywhere; }
 
+.overview-outage {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.outage-heading { display: flex; align-items: center; gap: 10px; }
+.outage-heading .section-icon { flex: none; }
+.outage-heading h2 { font-size: 15px; line-height: 1.35; }
+.outage-note { display: block; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.outage-note:empty { display: none; }
+.outage-result { padding-inline-start: 10px; border-inline-start: 2px solid var(--border); }
+.outage-result p:first-child { margin: 0; font-weight: 650; }
+.outage-result[data-state="enough"] { border-color: var(--mint); }
+.outage-result[data-state="short"] { border-color: var(--warn); }
+.overview-outage summary { width: fit-content; color: var(--muted); cursor: pointer; font-size: 13px; }
+.overview-outage summary:hover { color: var(--text); }
+#outage-fields { display: grid; gap: 9px; max-inline-size: 620px; padding: 12px 0 0; border: 0; min-width: 0; }
+#outage-fields label { display: grid; gap: 4px; }
+#outage-fields :is(input, select) { min-width: 0; min-height: 40px; width: 100%; }
+#outage-fields button { justify-self: start; }
+.outage-fields-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 9px; }
+.overview-outage [hidden] { display: none; }
+#outage-feedback[data-state="error"] { color: var(--warn); }
+
 @media (min-width: 760px) {
   .overview-essentials { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
