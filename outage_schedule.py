@@ -247,6 +247,29 @@ def _merge(windows):
     return merged
 
 
+def _published_days(selected, today, tomorrow):
+    days = []
+    for day in (today, tomorrow):
+        entry = selected.get(day)
+        if entry is None:
+            continue
+        publication, _, stale = entry
+        next_day = day + timedelta(days=1)
+        midnight = _timestamp(next_day, 0)
+        following = selected.get(next_day)
+        following_published = following is not None and not following[0].emergency
+        continues_at_midnight = following_published and any(start == midnight for start, _ in following[0].windows)
+        windows = [{
+            "start": start,
+            "end": end,
+            "uncertain_end": end == midnight and not following_published,
+            "continues": end == midnight and continues_at_midnight,
+        } for start, end in _merge(publication.windows)]
+        status = "emergency" if publication.emergency else "stale" if stale else "ready"
+        days.append({"date": day.isoformat(), "status": status, "windows": windows})
+    return days
+
+
 class ScheduleClient:
     def __init__(self, fetch=_fetch_json, clock=time.monotonic):
         self._fetch = fetch
@@ -304,7 +327,8 @@ class ScheduleClient:
             include("YASNO", url, _yasno_days, queue)
             current = selected.get(today)
             if current is not None and current[0].emergency:
-                return {"status": "emergency", "sources": [current[1]], "windows": []}
+                return {"status": "emergency", "sources": [current[1]], "windows": [],
+                        "days": _published_days(selected, today, tomorrow)}
 
         if region == "lviv":
             include("Львовоблэнерго", LVIV_URL, _lviv_days, queue)
@@ -326,19 +350,24 @@ class ScheduleClient:
 
         upcoming = [entry for day, entry in selected.items() if day >= today]
         if not upcoming:
-            return {"status": "unavailable", "sources": [], "windows": []}
+            return {"status": "unavailable", "sources": [], "windows": [], "days": []}
 
         windows = _merge(window for publication, _, _ in selected.values() for window in publication.windows)
         windows = [(start, end) for start, end in windows if end > now_epoch]
         uncertain = False
+        forecast_stale = False
         if windows:
-            end = windows[0][1]
+            start, end = windows[0]
+            start_day = datetime.fromtimestamp(max(start, now_epoch), KYIV).date()
             end_day = datetime.fromtimestamp(end, KYIV).date()
             following = selected.get(end_day)
             uncertain = end == _timestamp(end_day, 0) and (following is None or following[0].emergency)
+            forecast_stale = any(stale for day, (_, _, stale) in selected.items() if start_day <= day <= end_day)
         return {
             "status": "stale" if any(stale for _, _, stale in upcoming) else "ready",
             "sources": list(dict.fromkeys(label for _, label, _ in upcoming)),
             "windows": windows,
             "uncertain_end": uncertain,
+            "forecast_stale": forecast_stale,
+            "days": _published_days(selected, today, tomorrow),
         }

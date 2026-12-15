@@ -109,6 +109,39 @@
               </div>
             </div>
             <div class="charge-strip" aria-hidden="true"><span id="charge-strip-fill"></span></div>
+            <section class="overview-outage" id="outage" aria-labelledby="outage-title" tabindex="-1" hidden>
+              <div class="outage-heading" id="outage-forecast-heading" hidden>
+                <span class="section-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#clock"></use></svg></span>
+                <div>
+                  <h2 id="outage-title">Прогноз на отключение</h2>
+                  <p id="outage-window" class="outage-note" hidden></p>
+                </div>
+              </div>
+              <div id="outage-result" class="outage-result" hidden>
+                <dl class="outage-metrics">
+                  <div id="outage-runtime" hidden>
+                    <dt>От батареи до резерва</dt>
+                    <dd id="outage-runtime-value"></dd>
+                  </div>
+                  <div id="outage-remaining" hidden>
+                    <dt id="outage-remaining-label">До конца по графику</dt>
+                    <dd id="outage-remaining-value"></dd>
+                  </div>
+                </dl>
+                <p id="outage-verdict" role="status" hidden></p>
+                <p id="outage-note" class="outage-note" hidden></p>
+              </div>
+              <details id="outage-schedule" class="outage-schedule" hidden>
+                <summary>
+                  <span>Расписание по дням</span>
+                  <span id="outage-schedule-group" class="outage-note" hidden></span>
+                  <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#chevron-down"></use></svg>
+                </summary>
+                <div id="outage-days" class="outage-days"></div>
+                <p id="outage-schedule-note" class="outage-note" hidden></p>
+              </details>
+              <a id="outage-settings-link" class="outage-settings-link" href="#outage-settings">Настроить прогноз отключений</a>
+            </section>
           </div>
           <section class="energy-flow" aria-label="Потоки энергии станции">
             <div class="flow-diagram">
@@ -163,46 +196,6 @@
               <dd class="kpi-note" id="overview-mode-note" hidden></dd>
             </div>
           </dl>
-          <section class="overview-outage" id="outage" aria-labelledby="outage-title">
-            <div class="outage-heading">
-              <span class="section-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#clock"></use></svg></span>
-              <div>
-                <h2 id="outage-title">Хватит ли заряда до конца отключения?</h2>
-                <p id="outage-window" class="outage-note" hidden></p>
-              </div>
-            </div>
-            <div id="outage-result" class="outage-result" role="status">
-              <p id="outage-verdict">Загрузка…</p>
-              <p id="outage-note" class="outage-note" hidden></p>
-            </div>
-            <details>
-              <summary>Настроить прогноз отключений</summary>
-              <form id="outage-form">
-                <fieldset id="outage-fields" disabled>
-                  <label for="outage-mode">Расписание отключений</label>
-                  <select id="outage-mode">
-                    <option value="off">Выключено</option>
-                    <option value="auto">Автоматически (Украина)</option>
-                    <option value="manual">Вручную</option>
-                  </select>
-                  <div id="outage-auto-fields" class="outage-fields-row" hidden>
-                    <label>Регион и оператор <select id="outage-region" required></select></label>
-                    <label>Группа отключений <input id="outage-queue" type="text" placeholder="1.1" maxlength="4" pattern="[1-9][0-9]?\.[12]" autocomplete="off" required></label>
-                  </div>
-                  <div id="outage-manual-fields" class="outage-fields-row" hidden>
-                    <label>Начало отключения <input id="outage-start" type="datetime-local" required></label>
-                    <label>Конец отключения <input id="outage-end" type="datetime-local" required></label>
-                  </div>
-                  <label id="outage-load-field" hidden>Ожидаемая мощность разряда, Вт
-                    <input id="outage-load" type="number" min="1" max="100000" step="any" inputmode="decimal" aria-describedby="outage-load-hint">
-                    <small id="outage-load-hint" class="outage-note">Если поле пустое, во время отключения используется текущая мощность разряда батареи.</small>
-                  </label>
-                  <button class="button with-icon" type="submit"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#save"></use></svg>Сохранить</button>
-                </fieldset>
-                <p id="outage-feedback" class="outage-note" role="status"></p>
-              </form>
-            </details>
-          </section>
         </div>
       </div>
       <details id="device-setup" class="panel device-setup">
@@ -461,6 +454,49 @@
           <p id="poll-warning" class="poll-warning" hidden></p>
           <p id="poll-feedback" class="poll-feedback" role="status"></p>
         </form>
+      </div>
+    </details>
+
+    <details id="outage-settings" class="panel poll-settings outage-settings">
+      <summary class="poll-settings-summary">
+        <span class="section-icon"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#clock"></use></svg></span>
+        <span>График отключений</span>
+        <span id="outage-settings-status" class="outage-note">Загрузка…</span>
+      </summary>
+      <div class="poll-settings-body">
+        <p id="outage-settings-message" class="outage-note" hidden></p>
+        <form id="outage-form">
+          <fieldset id="outage-fields" disabled>
+            <label for="outage-mode">Расписание отключений</label>
+            <select id="outage-mode">
+              <option value="off">Выключено</option>
+              <option value="auto">Автоматически (Украина)</option>
+              <option value="manual">Вручную</option>
+            </select>
+            <div id="outage-auto-fields" class="outage-fields-row" hidden>
+              <label>Регион и оператор <select id="outage-region" required></select></label>
+              <label>Группа отключений <input id="outage-queue" type="text" placeholder="1.1" maxlength="4" pattern="[1-9][0-9]?\.[12]" autocomplete="off" required></label>
+            </div>
+            <div id="outage-manual-fields" class="outage-fields-row" hidden>
+              <label>Начало отключения <input id="outage-start" type="datetime-local" required></label>
+              <label>Конец отключения <input id="outage-end" type="datetime-local" required></label>
+            </div>
+            <label id="outage-load-field" hidden>Ожидаемая мощность разряда, Вт
+              <input id="outage-load" type="number" min="1" max="100000" step="any" inputmode="decimal" aria-describedby="outage-load-hint">
+              <small id="outage-load-hint" class="outage-note">Для прогноза заранее. Во время подтверждённого отключения используются замеры разряда, если они доступны.</small>
+            </label>
+            <button class="button with-icon" type="submit"><svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#save"></use></svg>Сохранить</button>
+          </fieldset>
+          <p id="outage-feedback" class="outage-note" role="status"></p>
+        </form>
+        <details id="outage-settings-schedule" class="outage-schedule" hidden>
+          <summary>
+            <span>Расписание по дням</span>
+            <svg class="ui-icon" aria-hidden="true"><use href="/icons.svg#chevron-down"></use></svg>
+          </summary>
+          <div id="outage-settings-days" class="outage-days"></div>
+          <p id="outage-settings-schedule-note" class="outage-note" hidden></p>
+        </details>
       </div>
     </details>
 

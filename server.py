@@ -14,6 +14,7 @@ import threading
 import time
 from dataclasses import dataclass
 from contextlib import closing
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -24,7 +25,7 @@ from auth import AuthError, AuthStore
 from discharge import discharge_report, normal_poll_gap, numeric, retry_allowance, sample_values
 from localization import language_catalog
 from outage import DEFAULT_OUTAGE, estimate_outage, outage_settings
-from outage_schedule import REGIONS, ScheduleClient
+from outage_schedule import KYIV, REGIONS, ScheduleClient
 from sessions import Sessions
 from storage import Storage
 from suite import EnergyHistory, battery_forecast, battery_summary
@@ -484,28 +485,37 @@ class MonitorHandler(AuthHTTPMixin, BaseHTTPRequestHandler):
     def outage_status(self, query):
         config = self.server.store.get_outage_settings() or DEFAULT_OUTAGE
         response = {"settings": config, "regions": REGIONS, "status": config["mode"],
-                    "sources": [], "forecast": None}
+                    "sources": [], "forecast": None, "forecast_stale": False, "days": [], "schedule_timezone": None}
+        now = time.time()
         if config["mode"] == "off":
-            return response
+            return {**response, "server_time": now}
 
         reserve, target = forecast_limits(parse_qs(query, keep_blank_values=True, max_num_fields=2))
-        now = time.time()
         if config["mode"] == "auto":
             location = config["region"], config["queue"]
             schedule = self.server.outage_client.schedule(*location, now)
+            day = datetime.fromtimestamp(now, KYIV).date()
             now = time.time()
-            if schedule["windows"] and schedule["windows"][0][1] <= now:
+            crossed_midnight = datetime.fromtimestamp(now, KYIV).date() != day
+            window_expired = schedule["windows"] and schedule["windows"][0][1] <= now
+            if crossed_midnight or window_expired:
                 schedule = self.server.outage_client.schedule(*location, now)
+            response.update(days=schedule["days"], schedule_timezone=KYIV.key,
+                            forecast_stale=schedule.get("forecast_stale", False))
         else:
             window = (config["start"], config["end"])
             schedule = {"status": "ready" if window[1] > now else "ended", "sources": [],
                         "windows": [window] if window[1] > now else []}
+        uncertain_end = schedule.get("uncertain_end", False)
         response.update(status=schedule["status"], sources=schedule["sources"],
-                        uncertain_end=schedule.get("uncertain_end", False))
+                        uncertain_end=uncertain_end, server_time=now)
         if schedule["windows"]:
             interval, _, _ = self.server.polling.snapshot()
-            response["forecast"] = estimate_outage(self.server.store.latest(), now, interval, reserve, target,
-                                                   schedule["windows"][0], config["load_w"])
+            response["forecast"] = estimate_outage(
+                self.server.store.latest(), now, interval, reserve, target,
+                schedule["windows"][0], config["load_w"], uncertain_end=uncertain_end,
+                power_readings=lambda start, end: self.server.store.readings("ES.GetStatus", start, end),
+            )
         return response
 
     def device_info(self):

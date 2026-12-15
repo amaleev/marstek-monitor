@@ -250,6 +250,8 @@ function setupSectionNavigation(folds) {
   const sections = [...nav.querySelectorAll("a")].map(link => ({ link, panel: $(link.hash.slice(1)) }));
   const header = document.querySelector(".topbar");
   const pollSettings = $("poll-settings");
+  const outageSettings = $("outage-settings");
+  const parameterSettings = [pollSettings, outageSettings];
   const mobile = matchMedia("(max-width: 720px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px)");
   const storageKey = "marstek.mobile-navigation";
   const positions = {};
@@ -321,7 +323,7 @@ function setupSectionNavigation(folds) {
     mobileSection = section;
     lastSection = section;
     for (const item of sections) item.panel.hidden = item !== section;
-    pollSettings.hidden = section.panel.id !== "telemetry";
+    for (const settings of parameterSettings) settings.hidden = section.panel.id !== "telemetry";
     markCurrent(section);
     if (section.panel.id === "suite") useInitialDiagnosticPosition = useSavedPosition;
     restoreTop = useSavedPosition ? (positions[scrollPositionKey()] ?? 0) : 0;
@@ -330,9 +332,15 @@ function setupSectionNavigation(folds) {
   }
 
   function openLocation(directLink = false, reloaded = false) {
-    if (!mobile.matches) return schedule();
     const target = $(location.hash.slice(1));
-    const panel = target === pollSettings ? $("telemetry") : target?.closest("[data-dashboard-panel]");
+    if (target === outageSettings) outageSettings.open = true;
+    if (!mobile.matches) {
+      if (target?.id === "outage") folds.get("overview")?.(false);
+      if (target?.id === "telemetry") pollSettings.scrollIntoView({ block: "start", behavior: "instant" });
+      if (target === outageSettings) outageSettings.scrollIntoView({ block: "start", behavior: "instant" });
+      return schedule();
+    }
+    const panel = parameterSettings.includes(target) ? $("telemetry") : target?.closest("[data-dashboard-panel]");
     const section = sections.find(item => item.panel === panel);
     if (!section) {
       if (!location.hash || !mobileSection) showMobileSection(sections[0]);
@@ -364,10 +372,11 @@ function setupSectionNavigation(folds) {
       mobileSection = null;
       restoreTop = null;
       for (const item of sections) item.panel.hidden = false;
-      pollSettings.hidden = false;
+      for (const settings of parameterSettings) settings.hidden = false;
       history.scrollRestoration = desktopScrollRestoration;
       window.scrollBy({ top: panel.getBoundingClientRect().top - previousTop, behavior: "instant" });
     }
+    if (initial && location.hash === "#outage-settings") outageSettings.open = true;
     schedule();
   }
 
@@ -375,7 +384,15 @@ function setupSectionNavigation(folds) {
     link.addEventListener("click", (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const id = link.hash.slice(1);
-      if (!mobile.matches) return folds.get(id)?.(false);
+      if (!mobile.matches) {
+        folds.get(id)?.(false);
+        if (id === "telemetry") {
+          event.preventDefault();
+          if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+          openLocation();
+        }
+        return;
+      }
       event.preventDefault();
       const section = sections.find(item => item.panel.id === id);
       if (mobileSection === section) return;
@@ -385,6 +402,14 @@ function setupSectionNavigation(folds) {
       section.panel.focus({ preventScroll: true });
     });
   }
+  $("outage-settings-link").addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const destination = event.currentTarget.hash;
+    if (location.hash !== destination) history.pushState(null, "", destination);
+    openLocation(true);
+    outageSettings.querySelector("summary").focus({ preventScroll: true });
+  });
 
   function update() {
     frame = 0;
@@ -392,7 +417,8 @@ function setupSectionNavigation(folds) {
     const readingLine = header.getBoundingClientRect().bottom + 32;
     let current = sections[0];
     for (const item of sections) {
-      if (item.panel.getBoundingClientRect().top <= readingLine) current = item;
+      const start = item.panel.id === "telemetry" ? pollSettings : item.panel;
+      if (start.getBoundingClientRect().top <= readingLine) current = item;
     }
     if (scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2) {
       const target = sections.find(item => item.link.hash === location.hash && item.panel.getBoundingClientRect().top >= readingLine);
@@ -430,7 +456,7 @@ function setupSectionNavigation(folds) {
   mobile.addEventListener("change", () => updateViewport());
   const observer = new ResizeObserver(updateLayout);
   observer.observe(header);
-  observer.observe(pollSettings);
+  for (const settings of parameterSettings) observer.observe(settings);
   for (const { panel } of sections) observer.observe(panel);
   updateViewport(true);
 
@@ -645,7 +671,8 @@ function formatForecastDuration(hours) {
 function renderBatteryForecast(offline = false) {
   const { forecast, forecastLimits } = state;
   const current = forecast?.reserve_percent === forecastLimits.reserve && forecast.target_percent === forecastLimits.target;
-  const status = offline ? "unavailable" : current ? forecast.state : "waiting";
+  let status = offline ? "unavailable" : current ? forecast.state : "waiting";
+  if (status === "discharging" && $("station-summary").dataset.state === "idle") status = "idle";
   const reserve = numberFormat.format(forecastLimits.reserve) + " %";
   const target = numberFormat.format(forecastLimits.target) + " %";
   let label = l10n.t("Прогноз работы");
@@ -683,7 +710,6 @@ function renderBatteryForecast(offline = false) {
 }
 
 function renderOverview(data, offline = false) {
-  renderBatteryForecast(offline);
   const now = data.server_time ?? Date.now() / 1000;
   const health = [state.methods["Bat.GetStatus"], state.methods["ES.GetStatus"]];
   const healthy = health.some((method) => method?.state === "ok" && now - method.timestamp <= state.interval * 2 + 20);
@@ -720,6 +746,7 @@ function renderOverview(data, offline = false) {
   setIcon($("station-icon"), stationIcons[status]);
   const station = $("station-summary");
   if (station.dataset.state !== status) station.dataset.state = status;
+  renderBatteryForecast(offline);
   const magnitude = power.value === null ? null : Math.abs(power.value);
   renderReading("battery-power", "power-note", { ...power, value: magnitude }, "Вт", 1, l10n.t("Мощность батареи · оценка"));
 

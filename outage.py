@@ -2,8 +2,10 @@
 
 import re
 from datetime import datetime, timezone
+from statistics import fmean
 
-from discharge import numeric
+from collector import battery_power
+from discharge import normal_poll_gap, numeric
 from outage_schedule import REGIONS
 from suite import recent_value
 
@@ -11,6 +13,10 @@ from suite import recent_value
 DEFAULT_OUTAGE = {"mode": "off", "region": "kyiv", "queue": "", "start": None, "end": None, "load_w": None}
 MIN_TIMESTAMP = datetime(2000, 1, 1, tzinfo=timezone.utc).timestamp()
 MAX_TIMESTAMP = datetime(2100, 1, 1, tzinfo=timezone.utc).timestamp()
+NO_EXCHANGE_WATTS = 10
+MAX_DISCHARGE_WATTS = 100_000
+LIVE_LOAD_LOOKBACK = 60
+BACKUP_PASSTHROUGH = "Сквозное питание BACKUP"
 
 
 def outage_settings(data):
@@ -41,63 +47,148 @@ def outage_settings(data):
     return config
 
 
-def _battery_reading(latest, now, interval):
+def _sample_value(metrics, key, sample_at, now, age):
+    if sample_at is not None and metrics.get(key, {}).get("timestamp") == sample_at:
+        return recent_value(metrics, key, now, age)
+    return None
+
+
+def _battery_reading(latest, now, age):
     metrics, methods = latest["metrics"], latest["methods"]
     power_poll = methods.get("ES.GetStatus", {})
     if power_poll.get("state") != "ok":
         return None
 
-    age = min(900, max(30, 3 * interval))
     charge = recent_value(metrics, "ES.GetStatus.bat_soc", now, age)
     capacity = recent_value(metrics, "ES.GetStatus.bat_cap", now, age)
     if charge is None or not 0 <= charge <= 100 or capacity is None or not 0 < capacity <= 10_000_000:
         return None
 
-    reported_watts = recent_value(metrics, "ES.GetStatus.bat_power", now, age)
+    sample_at = power_poll.get("timestamp")
+    reported_watts = _sample_value(metrics, "ES.GetStatus.bat_power", sample_at, now, age)
     if reported_watts is not None:
         return charge, capacity, reported_watts, "measured"
 
     computed_poll = methods.get("Computed", {})
-    sample_time = power_poll.get("timestamp")
-    if sample_time is not None and computed_poll.get("state") == "ok" and computed_poll.get("timestamp") == sample_time:
-        watts = recent_value(metrics, "Computed.battery_power", now, age)
+    if sample_at is not None and computed_poll.get("state") == "ok" and computed_poll.get("timestamp") == sample_at:
+        watts = _sample_value(metrics, "Computed.battery_power", sample_at, now, age)
         return charge, capacity, watts, "estimated"
     return charge, capacity, None, None
 
 
-def estimate_outage(latest, now, interval, reserve, target, window, load_w):
+def _grid_voltage(latest, now):
+    method = latest["methods"].get("Modbus.GetElectrical", {})
+    if method.get("state") != "ok":
+        return None
+    # Modbus reads the electrical block at most once a minute.
+    voltage = _sample_value(latest["metrics"], "Modbus.GetElectrical.grid_voltage", method.get("timestamp"), now, 75)
+    return voltage if voltage is not None and 0 <= voltage <= 1000 else None
+
+
+def _supplies_backup(backup, grid, inverter_state):
+    return (
+        backup is not None and backup > NO_EXCHANGE_WATTS
+        and grid is not None and abs(grid) <= NO_EXCHANGE_WATTS
+        and inverter_state != BACKUP_PASSTHROUGH
+    )
+
+
+def _discharge_watts(watts):
+    if watts is not None and -MAX_DISCHARGE_WATTS <= watts < -NO_EXCHANGE_WATTS:
+        return -watts
+    return None
+
+
+def _average_live_load(power_readings, sample_at, start, interval, latest_load, source):
+    loads = []
+    previous = None
+    for timestamp, values, _, _ in power_readings(max(start, sample_at - LIVE_LOAD_LOOKBACK), sample_at):
+        if timestamp >= sample_at:
+            break
+        if previous is not None and timestamp - previous > normal_poll_gap(interval):
+            loads.clear()
+        previous = timestamp
+        if not values or not _supplies_backup(numeric(values.get("offgrid_power")),
+                                             numeric(values.get("ongrid_power")), values.get("inverter_state")):
+            loads.clear()
+            continue
+        watts = numeric(values.get("bat_power"))
+        sample_source = "measured" if watts is not None else "estimated"
+        load = _discharge_watts(watts if watts is not None else battery_power(values))
+        if load is None or sample_source != source:
+            loads.clear()
+            continue
+        loads.append(load)
+
+    if previous is not None and sample_at - previous > normal_poll_gap(interval):
+        loads.clear()
+    loads.append(latest_load)
+    return fmean(loads), len(loads) > 1
+
+
+def estimate_outage(latest, now, interval, reserve, target, window, load_w, *, uncertain_end=False,
+                    power_readings=None):
     """Compare the energy required by the window with the charge above the reserve."""
     start, end = window
     current = now >= start
-    forecast = {"start": start, "end": end, "current": current, "reserve_percent": reserve}
-    reading = _battery_reading(latest, now, interval)
+    counting_from = max(start, now)
+    forecast = {"start": start, "end": end, "current": current, "reserve_percent": reserve,
+                "grid_outage_confirmed": False}
+    if not uncertain_end:
+        forecast["remaining_seconds"] = max(0, end - counting_from)
+
+    age = min(900, max(30, 3 * interval))
+    reading = _battery_reading(latest, now, age)
     if reading is None:
         return {**forecast, "status": "telemetry"}
 
     charge, capacity, battery_watts, basis = reading
     load_source = "configured"
-    if load_w is None and current and battery_watts is not None and -100_000 <= battery_watts < -10:
-        load_w = -battery_watts
-        load_source = basis
+    load_averaged = False
+    if current:
+        metrics = latest["metrics"]
+        sample_at = latest["methods"]["ES.GetStatus"].get("timestamp")
+        voltage = _grid_voltage(latest, now)
+        grid = _sample_value(metrics, "ES.GetStatus.ongrid_power", sample_at, now, age)
+        backup = _sample_value(metrics, "ES.GetStatus.offgrid_power", sample_at, now, age)
+        inverter = metrics.get("ES.GetStatus.inverter_state", {})
+        inverter_state = inverter.get("value") if inverter.get("timestamp") == sample_at else None
+        confirmed = (voltage == 0 and grid is not None and abs(grid) <= NO_EXCHANGE_WATTS
+                     and inverter_state != BACKUP_PASSTHROUGH)
+        forecast["grid_outage_confirmed"] = confirmed
+        live_load = _discharge_watts(battery_watts)
+        if ((confirmed or (voltage is None and load_w is None))
+                and sample_at is not None and sample_at >= start
+                and live_load is not None and _supplies_backup(backup, grid, inverter_state)):
+            if power_readings is not None:
+                live_load, load_averaged = _average_live_load(power_readings, sample_at, start, interval, live_load, basis)
+            load_w = live_load
+            load_source = basis
     if load_w is None:
         return {**forecast, "status": "load"}
 
     stored_wh = capacity * charge / 100
     energy_at_start = stored_wh
-    counting_from = max(start, now)
-    charging_before_outage = not current and battery_watts is not None and 10 < battery_watts <= 100_000 and charge < target
+    charging_before_outage = (not current and battery_watts is not None
+                              and NO_EXCHANGE_WATTS < battery_watts <= MAX_DISCHARGE_WATTS and charge < target)
     if charging_before_outage:
         gain_wh = battery_watts * (start - now) / 3600
         energy_at_start = min(capacity * target / 100, energy_at_start + gain_wh)
 
     reserve_wh = capacity * reserve / 100
-    required_wh = load_w * (end - counting_from) / 3600
-    surplus_wh = max(0, energy_at_start - reserve_wh) - required_wh
-    margin_seconds = surplus_wh * 3600 / load_w
+    usable_wh = max(0, energy_at_start - reserve_wh)
+    runtime_seconds = usable_wh * 3600 / load_w
     gained_charge = energy_at_start > stored_wh
-    forecast.update(load_w=load_w, load_source=load_source, margin_seconds=margin_seconds,
+    forecast.update(load_w=load_w, load_source=load_source, load_averaged=load_averaged, runtime_seconds=runtime_seconds,
                     start_percent=100 * energy_at_start / capacity if gained_charge else charge,
                     charging_assumed=gained_charge)
+    if uncertain_end:
+        return {**forecast, "status": "unknown_end"}
+
+    required_wh = load_w * forecast["remaining_seconds"] / 3600
+    surplus_wh = usable_wh - required_wh
+    margin_seconds = surplus_wh * 3600 / load_w
+    forecast["margin_seconds"] = margin_seconds
     if surplus_wh < 0:
         return {**forecast, "status": "short", "end_percent": None, "reserve_at": end + margin_seconds}
     return {**forecast, "status": "enough", "end_percent": 100 * (reserve_wh + surplus_wh) / capacity,

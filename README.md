@@ -108,11 +108,11 @@ The report uses reliable energy counters where available and otherwise estimates
 
 ### Estimating battery runtime during an outage
 
-Open **Overview → Will the battery last through the outage?** and select **Configure outage forecast**. Enter a local start and end time, or choose **Automatic (Ukraine)** and select the region and outage group from your operator's schedule. Automatic schedules are available for Kyiv, Kyiv region, Dnipropetrovsk (DTEK and CEK), Odesa region, and Lviv region. They require internet access from the Monitor server. You can enter a window manually for any location.
+Open **Parameters → Outage schedule**. Enter a start and end time in your local time zone, or choose **Automatic (Ukraine)** and select your region and group. Automatic schedules are available for Kyiv, Kyiv region, Dnipropetrovsk (DTEK and CEK), Odesa region, and Lviv region. They require internet access from the Monitor server. You can enter a window manually for any location.
 
-Enter your expected battery discharge power in watts to see a forecast before the outage starts. During a scheduled window, an empty load field uses the current discharge power. On firmware that omits battery power, the monitor estimates it from the station's power flows. The forecast uses fresh telemetry and the discharge reserve from the dashboard. If the battery is charging before a window, the estimate assumes charging continues at the current rate up to the configured target. The card identifies this assumption and shows the projected remaining charge or time shortfall. Times are shown in the browser's local time.
+The battery card in **Overview** shows the next or current window, estimated battery time to the configured reserve, and whether the charge should last. Expand **Daily schedule** to see the selected group's published windows for today and tomorrow in Kyiv time. The same list is available in **Parameters**.
 
-Scheduled windows describe the published plan. If the operator has not confirmed an end time at midnight, the monitor waits for the next day's schedule before giving a verdict.
+Enter the expected discharge power in watts to get an estimate before an outage. If charging is already underway, the estimate assumes the current rate continues up to the configured target. During a scheduled window, the monitor can average recent battery discharge while the battery supplies the backup load, using measured power or an estimate from the station's power flows. The schedule gives the planned end time. If the published window reaches midnight and the next day's schedule is unavailable, the card can still show battery runtime when the load is known and waits for an end time to compare the two.
 
 ## Checks
 
