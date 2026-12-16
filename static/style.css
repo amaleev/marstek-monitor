@@ -124,7 +124,7 @@ button, select { cursor: pointer; }
 button:disabled, select:disabled { cursor: default; opacity: .48; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, canvas:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
 h1, h2, h3, p { margin: 0; }
-.shell { width: min(1256px, calc(100% - 64px)); margin-inline: auto; }
+.shell { width: calc(100% - clamp(40px, 4vw, 64px)); margin-inline: auto; }
 .visually-hidden { position: absolute; margin: -1px; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 .ui-icon { display: inline-block; flex: 0 0 auto; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .with-icon:not([hidden]), .summary-label { display: inline-flex; align-items: center; justify-content: center; gap: .5em; }
@@ -414,7 +414,6 @@ select { display: block; max-width: min(100%, 290px); padding: 4px 8px; border: 
 .footer a { display: inline-flex; align-items: center; text-decoration: none; }
 @media (pointer: coarse) { .footer a { min-height: 44px; } }
 @media (max-width: 1000px) {
-  .shell { width: calc(100% - 40px); }
   .header-inner { gap: 28px; }
   .nav { gap: 15px; }
   .kpi { padding-inline: 12px; }

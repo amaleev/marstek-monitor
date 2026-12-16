@@ -10,11 +10,14 @@ def kyiv(day, hour=0, minute=0):
 
 
 def telemetry(now, soc=75, capacity=5000, power=-500, age=0, state="ok", backup=450, grid=0,
-              voltage=None, voltage_age=0, voltage_state="ok"):
+              voltage=None, voltage_age=0, voltage_state="ok", frequency=None, backup_voltage=None,
+              inverter_state=None):
     readings = {"bat_soc": soc, "bat_cap": capacity, "bat_power": power,
-                "offgrid_power": backup, "ongrid_power": grid}
+                "offgrid_power": backup, "ongrid_power": grid, "inverter_state": inverter_state}
     metrics = {f"ES.GetStatus.{key}": {"value": value, "timestamp": now - age} for key, value in readings.items()}
-    metrics["Modbus.GetElectrical.grid_voltage"] = {"value": voltage, "timestamp": now - voltage_age}
+    electrical = {"grid_voltage": voltage, "grid_frequency": frequency, "backup_voltage": backup_voltage}
+    metrics.update({f"Modbus.GetElectrical.{key}": {"value": value, "timestamp": now - voltage_age}
+                    for key, value in electrical.items()})
     methods = {"ES.GetStatus": {"state": state, "timestamp": now - age},
                "Modbus.GetElectrical": {"state": voltage_state, "timestamp": now - voltage_age}}
     return {"metrics": metrics, "methods": methods}
@@ -154,6 +157,41 @@ class OutageForecastTest(unittest.TestCase):
         self.assertFalse(result["grid_outage_confirmed"])
         self.assertEqual(result["load_source"], "configured")
         self.assertEqual(estimate_outage(latest, now, 5, 15, 100, window, None)["status"], "load")
+
+    def test_residual_grid_voltage_with_backup_supply_confirms_outage(self):
+        now = kyiv(16, 10, 23)
+        window = (kyiv(16, 10), kyiv(16, 15, 30))
+        for voltage in (2.3, 10.0):
+            with self.subTest(voltage=voltage):
+                latest = telemetry(now, soc=100, capacity=5120, power=-198, backup=162, voltage=voltage,
+                                   frequency=1, backup_voltage=230.8, inverter_state="Режим BACKUP")
+                for configured_load in (None, 700):
+                    result = estimate_outage(latest, now, 5, 12, 100, window, configured_load)
+                    self.assertTrue(result["grid_outage_confirmed"])
+                    self.assertEqual(result["load_source"], "measured")
+                    self.assertEqual(result["load_w"], 198)
+                    self.assertEqual(result["status"], "enough")
+                    self.assertAlmostEqual(result["runtime_seconds"], (5120 * 0.88) * 3600 / 198)
+
+    def test_nonzero_grid_voltage_requires_corroborating_backup_readings(self):
+        now = kyiv(16, 10, 23)
+        window = (kyiv(16, 10), kyiv(16, 15, 30))
+        defaults = {"voltage": 10.0, "frequency": 1, "backup_voltage": 230.8, "inverter_state": "Режим BACKUP"}
+        for overrides in ({"voltage": 230}, {"frequency": 50}, {"frequency": None}, {"backup_voltage": 0},
+                          {"inverter_state": "Сквозное питание BACKUP"}, {"inverter_state": None}, {"grid": -80}):
+            with self.subTest(overrides=overrides):
+                latest = telemetry(now, **(defaults | overrides))
+                result = estimate_outage(latest, now, 5, 12, 100, window, None)
+                self.assertFalse(result["grid_outage_confirmed"])
+                self.assertEqual(result["status"], "load")
+        for key in ("Modbus.GetElectrical.grid_frequency", "Modbus.GetElectrical.backup_voltage",
+                    "ES.GetStatus.inverter_state"):
+            with self.subTest(stale=key):
+                latest = telemetry(now, **defaults)
+                latest["metrics"][key]["timestamp"] = now - 1
+                result = estimate_outage(latest, now, 5, 12, 100, window, 500)
+                self.assertFalse(result["grid_outage_confirmed"])
+                self.assertEqual(result["load_source"], "configured")
 
     def test_current_window_requires_load_observed_since_its_start(self):
         now = kyiv(15, 19, 45)

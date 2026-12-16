@@ -16,6 +16,10 @@ MAX_TIMESTAMP = datetime(2100, 1, 1, tzinfo=timezone.utc).timestamp()
 NO_EXCHANGE_WATTS = 10
 MAX_DISCHARGE_WATTS = 100_000
 LIVE_LOAD_LOOKBACK = 60
+MAX_RESIDUAL_GRID_VOLTS = 15
+MAX_RESIDUAL_GRID_HZ = 2
+MIN_BACKUP_OUTPUT_VOLTS = 90
+BACKUP_MODE = "Режим BACKUP"
 BACKUP_PASSTHROUGH = "Сквозное питание BACKUP"
 
 
@@ -76,13 +80,25 @@ def _battery_reading(latest, now, age):
     return charge, capacity, None, None
 
 
-def _grid_voltage(latest, now):
+def _grid_absent(latest, now, inverter_state):
+    """Return None when a fresh, valid Modbus grid voltage is unavailable."""
     method = latest["methods"].get("Modbus.GetElectrical", {})
     if method.get("state") != "ok":
         return None
     # Modbus reads the electrical block at most once a minute.
-    voltage = _sample_value(latest["metrics"], "Modbus.GetElectrical.grid_voltage", method.get("timestamp"), now, 75)
-    return voltage if voltage is not None and 0 <= voltage <= 1000 else None
+    metrics, timestamp = latest["metrics"], method.get("timestamp")
+    voltage = _sample_value(metrics, "Modbus.GetElectrical.grid_voltage", timestamp, now, 75)
+    if voltage is None or not 0 <= voltage <= 1000:
+        return None
+    if voltage == 0:
+        return True
+    if voltage > MAX_RESIDUAL_GRID_VOLTS or inverter_state != BACKUP_MODE:
+        return False
+    # The meter can report residual voltage when the inverter is powering BACKUP.
+    frequency = _sample_value(metrics, "Modbus.GetElectrical.grid_frequency", timestamp, now, 75)
+    backup_voltage = _sample_value(metrics, "Modbus.GetElectrical.backup_voltage", timestamp, now, 75)
+    return (frequency is not None and 0 <= frequency <= MAX_RESIDUAL_GRID_HZ
+            and backup_voltage is not None and MIN_BACKUP_OUTPUT_VOLTS <= backup_voltage <= 1000)
 
 
 def _supplies_backup(backup, grid, inverter_state):
@@ -148,16 +164,16 @@ def estimate_outage(latest, now, interval, reserve, target, window, load_w, *, u
     if current:
         metrics = latest["metrics"]
         sample_at = latest["methods"]["ES.GetStatus"].get("timestamp")
-        voltage = _grid_voltage(latest, now)
         grid = _sample_value(metrics, "ES.GetStatus.ongrid_power", sample_at, now, age)
         backup = _sample_value(metrics, "ES.GetStatus.offgrid_power", sample_at, now, age)
         inverter = metrics.get("ES.GetStatus.inverter_state", {})
         inverter_state = inverter.get("value") if inverter.get("timestamp") == sample_at else None
-        confirmed = (voltage == 0 and grid is not None and abs(grid) <= NO_EXCHANGE_WATTS
+        grid_absent = _grid_absent(latest, now, inverter_state)
+        confirmed = (grid_absent is True and grid is not None and abs(grid) <= NO_EXCHANGE_WATTS
                      and inverter_state != BACKUP_PASSTHROUGH)
         forecast["grid_outage_confirmed"] = confirmed
         live_load = _discharge_watts(battery_watts)
-        if ((confirmed or (voltage is None and load_w is None))
+        if ((confirmed or (grid_absent is None and load_w is None))
                 and sample_at is not None and sample_at >= start
                 and live_load is not None and _supplies_backup(backup, grid, inverter_state)):
             if power_readings is not None:
