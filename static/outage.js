@@ -206,7 +206,6 @@
       message = l10n.t(forecast.current ? "Ожидает нагрузку" : "Укажи ожидаемую мощность разряда для расчёта.");
     } else if (forecast.status === "enough") {
       message = l10n.t("Заряда должно хватить · к концу останется ≈ {soc}", { soc: percent.format(forecast.end_percent / 100) });
-      details.push(l10n.t("Запас времени до резерва — {duration}", { duration: duration(forecast.margin_seconds) }));
     } else {
       message = l10n.t("Заряда может не хватить · дефицит ≈ {duration}", { duration: duration(-forecast.margin_seconds) });
       details.push(l10n.t("Заряд снизится до резерва к {time}", { time: time(forecast.reserve_at, date) }));
