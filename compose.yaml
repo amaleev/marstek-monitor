@@ -1,6 +1,6 @@
 services:
   monitor:
-    image: ${MARSTEK_IMAGE:-marstek-monitor:0.13.2}
+    image: ${MARSTEK_IMAGE:-marstek-monitor:0.14.0}
     build: .
     restart: unless-stopped
     ports:
