@@ -1,6 +1,6 @@
 # Screenshots
 
-The gallery shows local demo data captured in desktop Chromium and WebKit emulating an iPhone 14 Plus. Diagnostic tabs, measurements, and controls depend on the connected station and its firmware.
+The gallery shows demo data in desktop and phone-sized browser viewports. Diagnostic tabs, measurements, and controls depend on the connected station and its firmware.
 
 [Monitoring](#monitoring) · [Diagnostics](#diagnostics) · [Language and account](#language-and-account) · [Sign-in and setup](#sign-in-and-setup)
 
@@ -10,7 +10,9 @@ Select any preview to open the original image.
 
 | Screen | Desktop | Mobile |
 | --- | --- | --- |
-| Overview | <a href="screenshots/desktop/overview.webp"><img src="screenshots/desktop/overview.webp" width="540" alt="Desktop overview with battery status and power flow"></a> | <a href="screenshots/mobile/overview.webp"><img src="screenshots/mobile/overview.webp" width="176" alt="Mobile overview with battery status and bottom navigation"></a> |
+| Overview | <a href="screenshots/desktop/overview.webp"><img src="screenshots/desktop/overview.webp" width="540" alt="Desktop overview with battery status and the outage forecast"></a> | <a href="screenshots/mobile/overview.webp"><img src="screenshots/mobile/overview.webp" width="176" alt="Mobile overview with battery status and the outage forecast"></a> |
+| Daily outage schedule | <a href="screenshots/desktop/outage-schedule.webp"><img src="screenshots/desktop/outage-schedule.webp" width="540" alt="Desktop published outage windows by day"></a> | <a href="screenshots/mobile/outage-schedule.webp"><img src="screenshots/mobile/outage-schedule.webp" width="176" alt="Mobile published outage windows by day"></a> |
+| Outage schedule settings | <a href="screenshots/desktop/outage-settings.webp"><img src="screenshots/desktop/outage-settings.webp" width="540" alt="Desktop outage source, region, group, and expected discharge settings"></a> | <a href="screenshots/mobile/outage-settings.webp"><img src="screenshots/mobile/outage-settings.webp" width="176" alt="Mobile outage source, region, group, and expected discharge settings"></a> |
 | Station connection | <a href="screenshots/desktop/connection.webp"><img src="screenshots/desktop/connection.webp" width="540" alt="Desktop station connection configuration"></a> | <a href="screenshots/mobile/connection.webp"><img src="screenshots/mobile/connection.webp" width="176" alt="Mobile station connection configuration"></a> |
 | History charts | <a href="screenshots/desktop/charts.webp"><img src="screenshots/desktop/charts.webp" width="540" alt="Desktop history charts and time range controls"></a> | <a href="screenshots/mobile/charts.webp"><img src="screenshots/mobile/charts.webp" width="176" alt="Mobile history charts and time range controls"></a> |
 | Chart calendar | <a href="screenshots/desktop/chart-calendar.webp"><img src="screenshots/desktop/chart-calendar.webp" width="540" alt="Desktop chart calendar with month and year selection"></a> | <a href="screenshots/mobile/chart-calendar.webp"><img src="screenshots/mobile/chart-calendar.webp" width="176" alt="Mobile chart calendar with period switches and navigation arrows"></a> |
