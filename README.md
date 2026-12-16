@@ -4,17 +4,18 @@ An unofficial, self-hosted dashboard for Marstek batteries. It collects telemetr
 
 - Browse historical charts and export raw samples to CSV.
 - Save discharge tests with measured or estimated AC energy and data coverage.
+- Compare battery runtime with planned outage windows and browse daily schedules for your group.
 - Use the responsive dashboard in any of 22 interface languages. Choose a language from the sign-in screen, account page, or dashboard footer. You can also follow the browser’s language.
 - Protect access with a local administrator account and optional two-factor authentication (TOTP).
 
 [Browse the desktop and mobile screenshot gallery](docs/screenshots.md)
 
-<a href="docs/screenshots/desktop/overview.webp"><img src="docs/screenshots/desktop/overview.webp" width="400" alt="Marstek Monitor desktop overview with battery status and power flow"></a>
-<a href="docs/screenshots/mobile/overview.webp"><img src="docs/screenshots/mobile/overview.webp" width="160" alt="Marstek Monitor mobile overview with bottom navigation"></a>
+<a href="docs/screenshots/desktop/overview.webp"><img src="docs/screenshots/desktop/overview.webp" width="400" alt="Desktop overview with battery status and the outage forecast"></a>
+<a href="docs/screenshots/mobile/overview.webp"><img src="docs/screenshots/mobile/overview.webp" width="160" alt="Mobile overview with battery status and the outage forecast"></a>
 
 ## Quick start
 
-Install Docker with the Compose plugin on a host that can reach the battery. Get the Compose configuration for `v0.13.2` and set the image in `.env`.
+Install Docker with the Compose plugin on a host that can reach the battery. Get the Compose configuration for `v0.13.2` and set the image in `.env`. To try the outage forecast shown above, [build the current source checkout](#optional-build-from-source).
 
 ```sh
 git clone --branch v0.13.2 --depth 1 https://github.com/amaleev/marstek-monitor.git
@@ -42,7 +43,7 @@ Available methods, registers, and controls depend on the battery model and firmw
 
 ### Optional build from source
 
-To build from the `v0.13.2` checkout, set `MARSTEK_IMAGE=marstek-monitor:0.13.2` in `.env`. Run the following commands, then follow the dashboard setup above.
+In the checkout you want to build, set `MARSTEK_IMAGE=marstek-monitor:local` in `.env`. If you need an `.env` file, copy `.env.example` first. Run the following commands, then follow the dashboard setup above.
 
 ```sh
 docker compose up -d --build
@@ -105,6 +106,16 @@ fi
 ### Reading discharge reports
 
 The report uses reliable energy counters where available and otherwise estimates energy from sampled power. Review the coverage and source shown in the report. For a capacity comparison, use the same charge range, load, and temperature for the reference and the test. The resulting usable AC energy depends on the discharge cutoff and inverter losses.
+
+### Estimating battery runtime during an outage
+
+Open **Parameters → Outage schedule**. Enter a start and end time in your local time zone, or choose **Automatic (Ukraine)** and select your region and group. Automatic schedules are available for Kyiv, Kyiv region, Dnipropetrovsk (DTEK and CEK), Odesa region, and Lviv region. They require internet access from the Monitor server. You can enter a window manually for any location.
+
+The battery card in **Overview** shows the next or current outage window. During an outage, **Battery time to reserve** estimates how long the battery can run at the current load. **Until scheduled end** shows how much time remains in the operator's window. The verdict estimates the charge left at the end or how much time is missing if the battery reaches its reserve earlier.
+
+Expand **Daily schedule** to see the selected group's published windows for today and tomorrow in Kyiv time. The same list is available in **Parameters**. [See the forecast, schedule, and settings on desktop and mobile](docs/screenshots.md#monitoring).
+
+Enter the expected discharge power in watts to get an estimate before an outage. If charging is already underway, the estimate assumes the current rate continues up to the configured target. During a scheduled window, the monitor can average recent battery discharge while the battery supplies the backup load, using measured power or an estimate from the station's power flows. When the operator has yet to publish an end time, the card shows battery runtime if it has usable load data. The verdict appears once an end time is available.
 
 ## Checks
 

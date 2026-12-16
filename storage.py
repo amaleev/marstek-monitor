@@ -170,6 +170,10 @@ class Storage:
                     host TEXT NOT NULL,
                     port INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS outage_settings (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    config TEXT NOT NULL
+                );
             """)
             columns = {row["name"] for row in db.execute("PRAGMA table_info(samples)")}
             if "poll_interval" not in columns:
@@ -212,6 +216,18 @@ class Storage:
                 INSERT INTO {table} (id, host, port) VALUES (1, ?, ?)
                 ON CONFLICT (id) DO UPDATE SET host = excluded.host, port = excluded.port
             """, (host, port))
+
+    def get_outage_settings(self):
+        with self.connection() as db:
+            row = db.execute("SELECT config FROM outage_settings WHERE id = 1").fetchone()
+        return json.loads(row["config"]) if row else None
+
+    def set_outage_settings(self, config):
+        with self.connection() as db:
+            db.execute("""
+                INSERT INTO outage_settings (id, config) VALUES (1, ?)
+                ON CONFLICT(id) DO UPDATE SET config = excluded.config
+            """, (json.dumps(config, allow_nan=False),))
 
     def record(self, method, timestamp, result, error, *, interval=None, poll_trace=None):
         values = None
