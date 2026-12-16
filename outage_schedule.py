@@ -175,8 +175,9 @@ class _LvivText(HTMLParser):
 
 _LVIV_DATE = re.compile(r"графік\w*\s+погодинних\s+відключень[^\d]{0,80}(\d{1,2}\.\d{1,2}\.\d{4})", re.I)
 _LVIV_GROUP = re.compile(r"\bгрупа\s+(\d+\.\d+)\b", re.I)
-_LVIV_OFF = re.compile(r"електроенергії\s+немає", re.I)
-_LVIV_ON = re.compile(r"електроенергія\s+є|відключень\s+(?:немає|не заплановано)", re.I)
+_LVIV_STATUS = re.compile(
+    r"(?P<outage>електроенергії\s+немає)|електроенергія\s+є|відключень\s+(?:немає|не заплановано)", re.I
+)
 _LVIV_RANGE = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})\s*(?:до|[-–—])\s*(\d{1,2}):(\d{2})(?!\d)", re.I)
 
 
@@ -204,18 +205,25 @@ def _lviv_day(html, queue):
             continue
         group_end = groups[index + 1].start() if index + 1 < len(groups) else len(text)
         description = text[group.end():group_end]
-        outage = _LVIV_OFF.search(description)
-        if outage is None:
-            return (day, _Publication()) if _LVIV_ON.search(description) else None
+        states = list(_LVIV_STATUS.finditer(description))
+        if states and not any(state["outage"] for state in states):
+            ranges = list(_LVIV_RANGE.finditer(description, states[0].end()))
+            all_day = any(tuple(map(int, match.groups())) == (0, 0, 24, 0) for match in ranges)
+            return (day, _Publication()) if not ranges or all_day else None
+
         intervals = []
-        for match in _LVIV_RANGE.finditer(description, outage.end()):
-            start_hour, start_minute, end_hour, end_minute = map(int, match.groups())
-            start = start_hour * 60 + start_minute
-            end = end_hour * 60 + end_minute
-            if end == 0 and start > 0:
-                end = 1440
-            if start_minute < 60 and end_minute < 60 and 0 <= start < end <= 1440:
-                intervals.append((start, end))
+        for state, following in zip(states, states[1:] + [None]):
+            if not state["outage"]:
+                continue
+            section_end = following.start() if following else len(description)
+            for match in _LVIV_RANGE.finditer(description, state.end(), section_end):
+                start_hour, start_minute, end_hour, end_minute = map(int, match.groups())
+                start = start_hour * 60 + start_minute
+                end = end_hour * 60 + end_minute
+                if end == 0 and start > 0:
+                    end = 1440
+                if start_minute < 60 and end_minute < 60 and 0 <= start < end <= 1440:
+                    intervals.append((start, end))
         if intervals:
             return day, _Publication(_windows(day, intervals))
     return None

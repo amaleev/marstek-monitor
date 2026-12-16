@@ -211,6 +211,19 @@ class OutageForecastTest(unittest.TestCase):
                 self.assertFalse(result["grid_outage_confirmed"])
                 self.assertEqual(result["load_source"], "configured")
 
+    def test_grid_readings_expire_after_their_expected_poll_and_grace(self):
+        now = kyiv(16, 10, 23)
+        window = (kyiv(16, 10), kyiv(16, 15, 30))
+        for interval, last_fresh_age in ((5, 75), (50, 115), (300, 315), (1800, 900)):
+            for age, expected in ((last_fresh_age, True), (last_fresh_age + 1, False)):
+                with self.subTest(interval=interval, age=age):
+                    latest = telemetry(now, voltage=2.3, voltage_age=age, frequency=1,
+                                       backup_voltage=230.8, inverter_state="Режим BACKUP")
+                    result = estimate_outage(latest, now, interval, 12, 100, window, 700)
+                    self.assertEqual(result["grid_outage_confirmed"], expected)
+                    self.assertEqual(result["load_source"], "measured" if expected else "configured")
+                    self.assertEqual(result["load_w"], 500 if expected else 700)
+
     def test_configuration_rejects_invalid_numbers_windows_and_provider_selectors(self):
         for config in ({"mode": "off", "load_w": True}, {"mode": "off", "load_w": float("inf")},
                        {"mode": "manual", "start": kyiv(16), "end": kyiv(15)},
@@ -258,6 +271,28 @@ class OutageScheduleTest(unittest.TestCase):
         self.assertEqual(schedule["days"], [{"date": "2026-12-15", "status": "ready", "windows": [
             {"start": start, "end": end, "uncertain_end": False, "continues": False} for start, end in windows
         ]}])
+
+    def test_lviv_distinguishes_unavailable_and_available_periods(self):
+        html = (
+            "<p>Графік погодинних відключень на 15.12.2026</p>"
+            "<p>Група 1.1. Електроенергії немає з 05:00 до 12:00. "
+            "Електроенергія є з 12:00 до 20:00. "
+            "Електроенергії немає з 20:00 до 22:00.</p>"
+        )
+        days, _, _ = parse_lviv({"rawHtml": html}, "1.1")
+        self.assertEqual(list(days.values()), [[(kyiv(15, 5), kyiv(15, 12)), (kyiv(15, 20), kyiv(15, 22))]])
+
+    def test_lviv_partial_availability_does_not_establish_an_outage_free_day(self):
+        heading = "<p>Графік погодинних відключень на 15.12.2026</p>"
+        for published_on, expected in (
+            ("Електроенергія є з 12:00 до 20:00.", []),
+            ("Відключень не заплановано.", [[]]),
+            ("Електроенергія є з 00:00 до 24:00.", [[]]),
+        ):
+            with self.subTest(published_on=published_on):
+                html = heading + "<p>Група 1.1. " + published_on + "</p>"
+                days, _, _ = parse_lviv({"rawHtml": html}, "1.1")
+                self.assertEqual(list(days.values()), expected)
 
     def test_unknown_midnight_end_is_flagged(self):
         payload = {"1.1": {"today": {"date": "2026-12-15", "status": "ScheduleApplies",

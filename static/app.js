@@ -376,6 +376,7 @@ function setupSectionNavigation(folds) {
       history.scrollRestoration = desktopScrollRestoration;
       window.scrollBy({ top: panel.getBoundingClientRect().top - previousTop, behavior: "instant" });
     }
+    if (initial && location.hash === "#outage") return openLocation(true);
     if (initial && location.hash === "#outage-settings") outageSettings.open = true;
     schedule();
   }

@@ -17,7 +17,7 @@
   const note = $("outage-note");
   const dateOptions = { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" };
   const localDate = new Intl.DateTimeFormat(l10n.locale, dateOptions);
-  const operatorDate = new Intl.DateTimeFormat(l10n.locale, { ...dateOptions, timeZone: "Europe/Kyiv" });
+  const operatorDate = new Intl.DateTimeFormat(l10n.locale, { ...dateOptions, timeZone: "Europe/Kyiv", hourCycle: "h23" });
   const operatorTime = new Intl.DateTimeFormat(l10n.locale, {
     hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Kyiv",
   });
@@ -160,9 +160,9 @@
     show(scheduleMessage, !data.forecast && config.mode !== "off" ? l10n.t(scheduleMessages[data.status]) : "");
   }
 
-  function displayForecast(forecast, hasSchedule) {
-    panel.hidden = !forecast && !hasSchedule;
-    $("outage-forecast-heading").hidden = result.hidden = !forecast;
+  function displayForecast(forecast, hasSchedule, showError = false) {
+    panel.hidden = !forecast && !hasSchedule && !showError;
+    $("outage-forecast-heading").hidden = result.hidden = !forecast && !showError;
     $("overview-forecast").hidden = Boolean(forecast?.current
       && (forecast.grid_outage_confirmed || Number.isFinite(forecast.runtime_seconds)));
   }
@@ -227,6 +227,21 @@
     show(note, details.join(" · "));
   }
 
+  function renderUnavailable() {
+    const message = l10n.t("Не удалось получить прогноз отключения.");
+    displayForecast(null, false, !panel.hidden);
+    $("outage-schedule").hidden = $("outage-settings-schedule").hidden = true;
+    show($("outage-settings-message"), message);
+    if (panel.hidden) return;
+
+    show($("outage-title"), l10n.t("Прогноз на отключение"));
+    show(period, "");
+    $("outage-runtime").hidden = $("outage-remaining").hidden = true;
+    result.dataset.state = "";
+    show(verdict, message);
+    show(note, "");
+  }
+
   async function request(path, options = {}) {
     const response = await fetch(path, options);
     if (response.status === 401) window.location.replace("/login");
@@ -255,11 +270,7 @@
       if (!editing && settingsSignature !== JSON.stringify(data.settings)) populate(data.settings);
       render(data);
     } catch {
-      if (!current.signal.aborted) {
-        displayForecast(null, false);
-        $("outage-settings-schedule").hidden = true;
-        show($("outage-settings-message"), l10n.t("Не удалось получить прогноз отключения."));
-      }
+      if (!current.signal.aborted) renderUnavailable();
     } finally {
       if (controller === current) {
         controller = null;
