@@ -47,6 +47,12 @@ jobs:
           ref: ${{ steps.version.outputs.checkout_ref }}
           persist-credentials: false
 
+      - name: Run tests on the base image
+        run: |
+          image=$(awk '$1 == "FROM" { print $2; exit }' Dockerfile)
+          docker run --rm --volume "$PWD:/src:ro" --workdir /src --env PYTHONDONTWRITEBYTECODE=1 \
+            "$image" python -m unittest discover
+
       - name: Set up multi-platform builds
         run: |
           # tonistiigi/binfmt:qemu-v10.2.3
