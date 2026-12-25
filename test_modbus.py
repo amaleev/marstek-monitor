@@ -4,9 +4,10 @@ import threading
 import time
 import unittest
 from contextlib import contextmanager
+from unittest.mock import Mock, patch
 
 from collector import POWER_METHOD, ProtocolError
-from modbus import ModbusCollector
+from modbus import ModbusCollector, ModbusConnection
 
 
 @contextmanager
@@ -141,6 +142,32 @@ class ModbusCollectorTest(unittest.TestCase):
         self.assertIn(POWER_METHOD, samples)
         self.assertTrue({"Modbus.GetBMS", "Modbus.GetFaults", "Modbus.GetSystem"}.isdisjoint(samples))
         self.assertTrue({34007, 36000, 36100, 30300}.isdisjoint(request[-2] for request in requests))
+
+    def test_every_diagnostic_group_is_refreshed_at_any_supported_interval(self):
+        # Longest acceptable gap between two reads of one group, in seconds.
+        for interval, longest_gap in ((5, 330), (30, 420), (59, 480), (60, 420), (300, 600), (3600, 3600)):
+            clock = Mock()
+            clock.monotonic.side_effect = lambda: clock.now
+            collector = ModbusCollector("192.0.2.1", 502, 1, poll_interval=interval)
+            names = ("Modbus.GetBMS", "Modbus.GetFaults", "Modbus.GetSystem", "Modbus.GetWorkMode")
+            seen = {name: [0] for name in names}
+
+            def read(_connection, _address, count, _deadline):
+                clock.now += 0.09
+                return (0,) * count
+
+            with (self.subTest(interval=interval), patch("modbus.time", clock),
+                  patch.object(ModbusConnection, "read", read)):
+                duration = max(3600, 4 * interval)
+                for cycle in range(duration // interval):
+                    clock.now = 1000 + cycle * interval
+                    for method, _, error in collector.readings(cycle, deadline=clock.now + interval):
+                        self.assertIsNone(error)
+                        if method in seen:
+                            seen[method].append(cycle * interval)
+                for method, times in seen.items():
+                    gaps = [later - earlier for earlier, later in zip(times, [*times[1:], duration])]
+                    self.assertLessEqual(max(gaps), longest_gap, method)
 
     def test_reads_only_fc03_and_decodes_power_battery_and_diagnostics(self):
         with inverter(register_reply) as (port, requests):
