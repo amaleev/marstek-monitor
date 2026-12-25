@@ -382,9 +382,12 @@ class ModbusCollector:
                     ("Modbus.GetSystem", 300, 5, self._system),
                     ("Modbus.GetWorkMode", 30, 2, self._work_mode),
                 )
-                yield from self._auxiliary(connection, cycle_end, diagnostics, one=True)
+                # Long cycles have room for every group. Short ones read the most overdue.
+                yield from self._auxiliary(connection, cycle_end, diagnostics, one=self.poll_interval < 60)
 
     def _auxiliary(self, connection, cycle_end, groups, *, one=False):
+        if one:
+            groups = sorted(groups, key=lambda group: self.last_method_attempt.get(group[0], -math.inf) + group[1])
         for method, period, requests, reader in groups:
             now = time.monotonic()
             if now < self.last_method_attempt.get(method, -math.inf) + period or not self._can_read(requests, cycle_end):
